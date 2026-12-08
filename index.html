@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0A0B10">
+<meta name="theme-color" content="#0B0B0C">
 <meta name="description" content="Track US stocks, crypto and the money you put in. Works offline; your data stays on your device.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -16,10 +16,9 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#8B7CFF"/><stop offset="1" stop-color="#2DD4BF"/></linearGradient></defs></svg>
 <div class="app">
   <aside class="rail" aria-label="Sections">
-    <div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M5 23 L12 15 L17 19 L27 8" fill="none" stroke="url(#lg)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="27" cy="8" r="3" fill="#F5B544"/></svg></span><span>Invest<b>Track</b></span></div>
+    <div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M16 28V15" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M16 17C16 11 12 7.5 6 7.5c0 6 4 9.5 10 9.5z" fill="var(--accent)"/><path d="M16 14c0-5 3.5-8.5 10-8.5 0 5.5-3.8 8.5-10 8.5z" fill="var(--accent)" opacity=".6"/></svg></span><span>Invest<b>Track</b></span></div>
     <nav class="tabs" id="tabs">
       <a href="#dashboard" data-tab="dashboard"><svg viewBox="0 0 24 24"><path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/></svg><span>Home</span></a>
       <a href="#stocks" data-tab="stocks"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>US Stocks</span></a>
@@ -30,7 +29,7 @@
   </aside>
   <div class="main-col">
     <header class="top">
-      <div class="brand mobile-only"><span class="logo" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M5 23 L12 15 L17 19 L27 8" fill="none" stroke="url(#lg)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="27" cy="8" r="3" fill="#F5B544"/></svg></span><span>Invest<b>Track</b></span></div>
+      <div class="brand mobile-only"><span class="logo" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M16 28V15" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M16 17C16 11 12 7.5 6 7.5c0 6 4 9.5 10 9.5z" fill="var(--accent)"/><path d="M16 14c0-5 3.5-8.5 10-8.5 0 5.5-3.8 8.5-10 8.5z" fill="var(--accent)" opacity=".6"/></svg></span><span>Invest<b>Track</b></span></div>
       <h1 class="page-title" id="pageTitle">Home</h1>
       <div class="top-actions">
         <button class="status-pill" id="statusPill" data-action="refresh" title="Refresh prices"><i></i><span>…</span></button>

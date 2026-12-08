@@ -3,6 +3,19 @@
 A personal investment tracker that you can install on your phone. It has five tabs: **Home**, **US Stocks** (in USD, for GoTrade), **Crypto** (in PHP), **Funding** and **Market News**.
 It is a plain static site (HTML, CSS and JS, with no build step) hosted on GitHub Pages, the same way as Money Tracker.
 
+## The twist: your portfolio is a garden
+
+On Home, every holding is a plant. The garden is only a picture. It never changes any number.
+
+- **Height** shows the holding's share of your portfolio value.
+- **Leaves**: one per buy. Stocks grow a violet bud and crypto grows a gold flower.
+- **Colour** is green while the holding is in profit and autumn orange while it is at a loss.
+- **Berries** are dividends.
+- **The sun** is your watering streak: months in a row with at least one funding entry.
+- **Level**: from Seed up to Old-growth. It is based on total pesos put in, so it rewards the habit, not market luck.
+- **Badges**: First seed, 3-month streak, Five plants, Two gardens, First harvest, Weathered a storm, Patient gardener.
+- Adding funding makes it rain, a buy drops leaves, and leveling up showers coins.
+
 ## Privacy: where your data lives
 
 - Everything you enter (trades, funding, daily values) is saved **only in your browser's own storage (IndexedDB) on that device**. Nothing is uploaded. The repository has no database and no server.

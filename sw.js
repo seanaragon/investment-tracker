@@ -1,6 +1,6 @@
 // Keeps the app's own files on the phone so it opens offline. Market data and news are fetched
 // by the app itself (and saved on the device), so they are not cached here.
-const CACHE = 'invest-tracker-2026-12-08d';
+const CACHE = 'invest-tracker-2026-12-08-garden1';
 const CORE = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('invest-tracker-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

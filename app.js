@@ -61,7 +61,7 @@ const qtyFmt = v => ok(v) ? (+v.toFixed(8)).toLocaleString('en-US', { maximumFra
 const cls = v => !ok(v) || Math.abs(v) < 1e-9 ? 'flat' : v > 0 ? 'pos' : 'neg';
 const chip = (v, txt) => `<span class="chip ${cls(v)}">${cls(v) === 'pos' ? '▲' : cls(v) === 'neg' ? '▼' : ''} ${txt}</span>`;
 function hashColor(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return `linear-gradient(135deg,hsl(${h} 65% 55%),hsl(${(h + 40) % 360} 70% 42%))`; }
-const PALETTE = ['#8B7CFF', '#2DD4BF', '#F5B544', '#FB7185', '#60A5FA', '#A3E635', '#F472B6', '#38BDF8', '#FB923C', '#C084FC', '#4ADE80', '#94A3B8'];
+const PALETTE = ['#3DDC97', '#A79BFF', '#F2B84B', '#5EEAD4', '#FF8FA3', '#7DB4FF', '#C9E265', '#E09BFF', '#F08A4B', '#8FD3FF', '#D6C08A', '#8E8E93'];
 
 async function fetchWithTimeout(url, ms = 12000, opts = {}) {
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
@@ -457,9 +457,9 @@ function bindTip(el, d) {
 function donut(items, cur, center) {
   const tot = sum(items, i => i.v); if (!(tot > 0)) return '<p class="faint">Nothing to show yet.</p>';
   const R = 52, Cc = 2 * Math.PI * R; let off = 0;
-  let svg = `<svg viewBox="0 0 140 140" width="150" height="150"><circle cx="70" cy="70" r="${R}" fill="none" stroke="var(--field)" stroke-width="16"/>`;
-  items.forEach((it, i) => { const f = it.v / tot, len = Math.max(0, f * Cc - (items.length > 1 ? 2 : 0)); svg += `<circle cx="70" cy="70" r="${R}" fill="none" stroke="${it.color || PALETTE[i % PALETTE.length]}" stroke-width="16" stroke-dasharray="${len} ${Cc - len}" stroke-dashoffset="${-off}" transform="rotate(-90 70 70)" style="transition:stroke-dasharray .8s"/>`; off += f * Cc; });
-  svg += `<text x="70" y="66" text-anchor="middle" fill="var(--ink-3)" font-size="10" font-weight="600">${esc(center?.[0] || 'TOTAL')}</text><text class="money" x="70" y="83" text-anchor="middle" fill="var(--ink)" font-size="14" font-weight="700">${esc(center?.[1] ?? compact(tot, cur))}</text></svg>`;
+  let svg = `<svg viewBox="0 0 140 140" width="150" height="150"><circle cx="70" cy="70" r="${R}" fill="none" stroke="var(--field)" stroke-width="10"/>`;
+  items.forEach((it, i) => { const f = it.v / tot, len = Math.max(0, f * Cc - (items.length > 1 ? 2 : 0)); svg += `<circle cx="70" cy="70" r="${R}" fill="none" stroke="${it.color || PALETTE[i % PALETTE.length]}" stroke-width="10" stroke-dasharray="${len} ${Cc - len}" stroke-dashoffset="${-off}" transform="rotate(-90 70 70)" style="transition:stroke-dasharray .8s"/>`; off += f * Cc; });
+  svg += `<text x="70" y="66" text-anchor="middle" fill="var(--ink-3)" font-size="10" font-weight="600">${esc(center?.[0] || 'TOTAL')}</text><text class="money" x="70" y="83" text-anchor="middle" fill="var(--ink)" font-size="14" font-weight="500">${esc(center?.[1] ?? compact(tot, cur))}</text></svg>`;
   return `<div class="donut-wrap"><div class="chart">${svg}</div><div class="donut-list">${items.map((it, i) => `<div><i style="background:${it.color || PALETTE[i % PALETTE.length]}"></i><span>${esc(it.label)}</span><b class="num">${(it.v / tot * 100).toFixed(1)}%</b></div>`).join('')}</div></div>`;
 }
 function spark(vals, color) {
@@ -470,6 +470,155 @@ function spark(vals, color) {
   return `<svg class="spark" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="${c}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 }
 
+/* ================= the garden (the twist) =================
+   Every holding is a plant. Purely visual — every number shown elsewhere is unchanged.
+   · height  = its share of the portfolio's current value
+   · leaves  = one per buy (stocks: leafy stems with a violet bud, crypto: gold flowers)
+   · colour  = green while it's in profit, autumn orange while it's at a loss
+   · berries = dividends received
+   · the sun = your monthly funding streak ("watering")
+   · level   = total pesos you have put in (rewards the habit, not market luck) */
+const LEVELS = [[0, 'Seed'], [10000, 'Sprout'], [50000, 'Seedling'], [100000, 'Sapling'], [200000, 'Young tree'], [350000, 'Grove'], [500000, 'Forest'], [1e6, 'Old-growth']];
+function hashN(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967295; }
+const monthKey = d => d.slice(0, 7);
+function prevMonth(k) { let [y, m] = k.split('-').map(Number); m--; if (!m) { m = 12; y--; } return `${y}-${pad2(m)}`; }
+
+function gardenStats(P = portfolio()) {
+  const funded = P.fundPHP;
+  let li = 0; LEVELS.forEach(([t], i) => { if (funded >= t) li = i; });
+  const next = LEVELS[li + 1];
+  const lvl = { i: li, name: LEVELS[li][1], next: next ? { at: next[0], name: next[1], need: next[0] - funded, pct: (funded - LEVELS[li][0]) / (next[0] - LEVELS[li][0]) * 100 } : null };
+  // watering streak: consecutive months with at least one funding entry
+  const months = new Set([...S.fundStocks, ...S.fundCrypto].map(f => monthKey(f.date)));
+  const cm = monthKey(today()); const watered = months.has(cm);
+  let k = watered ? cm : prevMonth(cm), streak = 0; while (months.has(k)) { streak++; k = prevMonth(k); }
+  const last12 = []; k = cm; for (let i = 0; i < 12; i++) { last12.unshift(months.has(k)); k = prevMonth(k); }
+  // badges
+  const open = [...P.st.open, ...P.cr.open];
+  const buys = [...S.stocks, ...S.crypto].filter(t => t.type === 'buy');
+  const oldest = buys.length ? buys.reduce((a, t) => t.date < a ? t.date : a, '9999') : null;
+  const daysHeld = oldest ? (Date.now() - parseDate(oldest).getTime()) / 864e5 : 0;
+  const sn = S.snapshots.filter(s => s.c > 0);
+  const stormIdx = sn.findIndex(s => s.v / s.c - 1 <= -0.10);
+  const badges = [
+    { e: '🌱', t: 'First seed', d: 'Make your first buy', got: buys.length > 0 },
+    { e: '💧', t: '3-month streak', d: 'Fund 3 months in a row', got: streak >= 3 },
+    { e: '🌼', t: 'Five plants', d: 'Hold 5 or more assets', got: open.length >= 5 },
+    { e: '🌗', t: 'Two gardens', d: 'Hold both stocks and crypto', got: P.st.open.length > 0 && P.cr.open.length > 0 },
+    { e: '🫐', t: 'First harvest', d: 'Receive a dividend', got: (S.dividends || []).length > 0 },
+    { e: '⛈️', t: 'Weathered a storm', d: 'Keep going after being down 10%', got: stormIdx >= 0 && stormIdx < sn.length - 1 && open.length > 0 },
+    { e: '🌳', t: 'Patient gardener', d: 'Hold for 6 months', got: daysHeld >= 182 && open.length > 0 },
+  ];
+  return { lvl, streak, watered, last12, badges, funded };
+}
+
+function seasonLine(P) {
+  const prev = ok(P.value) && ok(P.day) ? P.value - P.day : null;
+  const d = ok(prev) && prev > 0 ? P.day / prev * 100 : null;
+  if (!ok(d)) return 'Still air · no change data yet';
+  const [w, e] = d >= 1 ? ['Full bloom', '🌸'] : d > 0.05 ? ['Sunny', '☀️'] : d > -0.05 ? ['Still air', '🍃'] : d > -1 ? ['Breezy', '🌬️'] : ['Stormy', '⛈️'];
+  return `${e} ${w} · ${pct(d)} today`;
+}
+
+function plantsFrom(P) {
+  const r = P.fx?.rate; const divs = {};
+  for (const d of S.dividends || []) divs[d.sym] = (divs[d.sym] || 0) + 1;
+  const mk = (p, kind) => {
+    const v = kind === 'stocks' ? (ok(p.value) ? p.value : p.cost) * (r || 1) : (ok(p.value) ? p.value : p.cost);
+    return { kind, key: p.key, sym: p.sym, v, upl: p.uplPct, buys: p.txs.filter(t => t.type === 'buy').length, divs: kind === 'stocks' ? divs[p.sym] || 0 : 0 };
+  };
+  return [...P.st.open.map(p => mk(p, 'stocks')), ...P.cr.open.map(p => mk(p, 'crypto'))].filter(p => p.v > 0).sort((a, b) => b.v - a.v);
+}
+
+function gardenSVG(plants, stats, { decor = false } = {}) {
+  const narrow = innerWidth < 640, W = decor ? 400 : narrow ? 420 : 720, G = decor ? 150 : 200, H = G + (decor ? 10 : 40), shown = plants.slice(0, 14), extra = plants.length - shown.length;
+  const maxV = Math.max(...shown.map(p => p.v), 1), n = shown.length;
+  // interleave so the tallest plants sit in the middle, smaller ones toward the edges
+  const order = []; shown.forEach((p, i) => i % 2 ? order.push(p) : order.unshift(p));
+  let out = `<svg class="garden" viewBox="0 0 ${W} ${H}" role="group" aria-label="${decor ? 'Decorative garden' : 'Your portfolio as a garden. Tap a plant to open that holding.'}">`;
+  // sun = watering streak
+  if (stats) {
+    const sx = W - (narrow ? 32 : 46), sy = narrow ? 32 : 40, rays = Math.min(12, stats.streak), on = stats.watered;
+    out += `<g class="sun" opacity="${on ? 1 : .4}"><title>Watering streak: ${stats.streak} month${stats.streak === 1 ? '' : 's'} in a row${on ? '' : ' — fund this month to keep it going'}</title>`;
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, r1 = 19, r2 = i < rays ? 27 : 22; out += `<line class="ray" x1="${(sx + Math.cos(a) * r1).toFixed(1)}" y1="${(sy + Math.sin(a) * r1).toFixed(1)}" x2="${(sx + Math.cos(a) * r2).toFixed(1)}" y2="${(sy + Math.sin(a) * r2).toFixed(1)}" opacity="${i < rays ? 1 : .25}"/>`; }
+    out += `<circle cx="${sx}" cy="${sy}" r="13" fill="var(--sun)"/><text x="${sx}" y="${sy + 4}" text-anchor="middle" font-size="11" font-weight="700" fill="#0B0B0C" font-family="var(--font)">${stats.streak}</text></g>`;
+  }
+  out += `<rect class="soil" x="0" y="${G}" width="${W}" height="3" rx="1.5"/>`;
+  if (!n) {
+    out += [180, 300, 420, 540].map((x, i) => `<ellipse cx="${x}" cy="${G - 3}" rx="5" ry="3.5" fill="var(--ink-3)" opacity="${.5 - i * .08}"/>`).join('');
+    out += `<text x="${W / 2}" y="${G - 40}" text-anchor="middle" font-size="13" fill="var(--ink-3)" font-family="var(--font)">Nothing planted yet — add a buy to plant your first seed.</text>`;
+    return out + '</svg>';
+  }
+  const slot = (W - (stats ? (narrow ? 60 : 90) : 40)) / n;
+  order.forEach((p, i) => {
+    const j = hashN(p.key), j2 = hashN(p.key + 'x');
+    const x = (narrow ? 10 : 30) + slot * (i + .5) + (j - .5) * slot * .25;
+    const h = (decor ? 40 : 46) + (decor ? 90 : 118) * Math.sqrt(p.v / maxV);
+    const bend = (j2 - .5) * 26 + (ok(p.upl) && p.upl < 0 ? 10 : 0);
+    const loss = ok(p.upl) && p.upl < -0.005, unknown = !ok(p.upl);
+    const c1 = unknown ? 'var(--ink-3)' : loss ? 'var(--autumn)' : 'var(--leaf)', c2 = unknown ? 'var(--ink-3)' : loss ? 'var(--autumn-2)' : 'var(--leaf-2)';
+    const at = t => [x + bend * t * t, G - h * t];
+    const [tx, ty] = at(1);
+    let g = `<path d="M${x.toFixed(1)} ${G} Q${(x + bend * .1).toFixed(1)} ${(G - h * .5).toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)}" stroke="var(--stem)" stroke-width="${(1.6 + 1.6 * Math.sqrt(p.v / maxV)).toFixed(2)}" fill="none" stroke-linecap="round"/>`;
+    const leaves = Math.max(1, Math.min(10, p.buys));
+    for (let k = 0; k < leaves; k++) {
+      const t = .18 + .66 * (k + .5) / leaves, [lx, ly] = at(t), side = k % 2 ? -1 : 1, s = .9 + .55 * (1 - t) + hashN(p.key + k) * .25;
+      const rot = side * (-28 - hashN(p.key + 'r' + k) * 18);
+      g += `<path d="M0 0C6 -7 17 -8 22 0C17 6 6 6 0 0Z" fill="${k % 3 === 1 ? c2 : c1}" transform="translate(${lx.toFixed(1)} ${ly.toFixed(1)}) scale(${(side * s).toFixed(2)} ${s.toFixed(2)}) rotate(${rot.toFixed(0)})"/>`;
+    }
+    if (p.kind === 'crypto') {
+      const pr = 5 + 5 * Math.sqrt(p.v / maxV);
+      for (let k = 0; k < 6; k++) { const a = k * 60 + j * 60; g += `<ellipse cx="${tx.toFixed(1)}" cy="${(ty - pr).toFixed(1)}" rx="${(pr * .55).toFixed(1)}" ry="${pr.toFixed(1)}" fill="var(--crypto)" opacity="${loss ? .55 : .95}" transform="rotate(${a.toFixed(0)} ${tx.toFixed(1)} ${ty.toFixed(1)})"/>`; }
+      g += `<circle cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" r="${(pr * .45).toFixed(1)}" fill="${loss ? 'var(--autumn-2)' : '#8A5A12'}"/>`;
+    } else {
+      g += `<ellipse cx="${tx.toFixed(1)}" cy="${(ty - 4).toFixed(1)}" rx="4.2" ry="6" fill="var(--stock)" opacity="${loss ? .6 : 1}"/>`;
+    }
+    for (let k = 0; k < Math.min(6, p.divs); k++) { const [bx, by] = at(.78 - k * .07); g += `<circle cx="${(bx + (k % 2 ? -7 : 7)).toFixed(1)}" cy="${by.toFixed(1)}" r="3" fill="var(--berry)"/>`; }
+    const dur = (5 + j * 3).toFixed(1), del = (-j * 5).toFixed(1), amp = (loss ? 2.6 : 1.4) + j * .6;
+    const label = decor ? '' : `<text class="lbl" x="${x.toFixed(1)}" y="${G + 18}">${esc(p.sym.slice(0, 6))}</text><text class="pl ${cls(p.upl)}" x="${x.toFixed(1)}" y="${G + 32}">${ok(p.upl) ? pct(p.upl) : '—'}</text>`;
+    const hit = decor ? '' : `<rect class="hit" x="${(x - slot / 2 + 3).toFixed(1)}" y="${(G - h - 22).toFixed(1)}" width="${(slot - 6).toFixed(1)}" height="${(h + 60).toFixed(1)}" rx="12" fill="transparent"/>`;
+    const attrs = decor ? '' : ` tabindex="0" role="button" data-action="holding" data-kind="${p.kind}" data-key="${esc(p.key)}" aria-label="${esc(p.sym)}, ${p.kind === 'stocks' ? 'stock' : 'crypto'}, ${ok(p.upl) ? pct(p.upl) : 'no price'}"`;
+    out += `<g class="plant"${attrs}>${hit}<g class="grow" style="--gd:${(i * .06).toFixed(2)}s"><g class="sway" style="transform-origin:${x.toFixed(1)}px ${G}px;--dur:${dur}s;--delay:${del}s;--amp:${amp.toFixed(1)}deg">${g}</g></g>${label}</g>`;
+  });
+  if (extra > 0) out += `<text x="${W - 12}" y="${G + 32}" text-anchor="end" font-size="11" fill="var(--ink-3)" font-family="var(--font)">+${extra} more</text>`;
+  return out + '</svg>';
+}
+
+function gardenCard(P) {
+  const gs = gardenStats(P), plants = plantsFrom(P), L = gs.lvl;
+  const got = gs.badges.filter(b => b.got).length;
+  return `<section class="garden-card">
+    <div class="garden-head"><h2>Your garden</h2><span class="streak" title="Months with at least one funding entry (last 12 months)"><span class="dots">${gs.last12.map(o => `<i class="${o ? 'on' : ''}"></i>`).join('')}</span>${gs.streak ? `${gs.streak}-month watering streak` : 'Fund this month to start a streak'}</span><span class="season">${seasonLine(P)}</span></div>
+    ${gardenSVG(plants, gs)}
+    <div class="garden-legend"><span><i style="background:var(--leaf)"></i>in profit</span><span><i style="background:var(--autumn)"></i>at a loss</span><span><i style="background:var(--stock)"></i>stock</span><span><i style="background:var(--crypto)"></i>crypto</span>${(S.dividends || []).length ? '<span><i style="background:var(--berry)"></i>dividend</span>' : ''}<span>height = share of value · leaves = buys · sun = funding streak</span></div>
+    <div class="level"><span>Lv ${L.i + 1} · <b>${L.name}</b></span><span class="track"><i data-w="${L.next ? Math.max(2, Math.min(100, L.next.pct)).toFixed(1) : 100}"></i></span><span>${L.next ? `<span class="money num">${moneyTxt(L.next.need, 'PHP', 0)}</span> to ${L.next.name}` : 'Max level'}</span></div>
+    <div class="quest" aria-label="Badges, ${got} of ${gs.badges.length} earned">${gs.badges.map(b => `<span class="badge ${b.got ? 'got' : ''}" title="${esc(b.d)}${b.got ? ' — earned' : ''}"><span class="e">${b.e}</span>${esc(b.t)}</span>`).join('')}</div>
+  </section>`;
+}
+
+// little celebration: rain for funding, leaves for a buy, coins for a level-up or dividend
+function celebrate(type = 'drop', n = 34) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const layer = document.createElement('div'); layer.className = 'fx-layer'; layer.setAttribute('aria-hidden', 'true');
+  for (let i = 0; i < n; i++) {
+    const el = document.createElement('i'); el.className = type;
+    el.style.left = (Math.random() * 100) + '%';
+    el.style.setProperty('--d', (Math.random() * .6).toFixed(2) + 's');
+    el.style.setProperty('--t', (type === 'drop' ? .9 + Math.random() * .5 : 1.6 + Math.random() * 1.2).toFixed(2) + 's');
+    el.style.setProperty('--x', type === 'drop' ? '-12px' : ((Math.random() - .5) * 160).toFixed(0) + 'px');
+    el.style.setProperty('--r', type === 'drop' ? '0deg' : ((Math.random() - .5) * 720).toFixed(0) + 'deg');
+    if (type === 'drop') el.style.transform = 'rotate(8deg)';
+    layer.appendChild(el);
+  }
+  document.body.appendChild(layer); setTimeout(() => layer.remove(), 3400);
+}
+// call after saving a change: celebrates, and announces a level-up
+function cheer(type, levelBefore) {
+  celebrate(type);
+  const L = gardenStats().lvl;
+  if (levelBefore != null && L.i > levelBefore) setTimeout(() => { celebrate('coin', 46); toast(`Level up! Your garden is now a ${L.name} 🌿`); }, 700);
+}
+
 /* ================= views ================= */
 let tab = 'dashboard', perfPeriod = '3M', newsCat = 'us', newsTopic = 'all', newsSort = 'top', fundFilter = 'all';
 let openSheetSym = null, openSheetCoin = null;
@@ -478,7 +627,7 @@ const TITLES = { dashboard: 'Home', stocks: 'US Stocks', crypto: 'Crypto', fundi
 function render(animate = true) {
   chartDefs = {}; chartSeq = 0;
   document.documentElement.dataset.theme = S.settings.theme;
-  document.querySelector('meta[name="theme-color"]').content = S.settings.theme === 'light' ? '#F4F5F9' : '#0A0B10';
+  document.querySelector('meta[name="theme-color"]').content = S.settings.theme === 'light' ? '#F6F5F1' : '#0B0B0C';
   document.body.classList.toggle('masked', !!S.settings.hide);
   $$('#tabs a').forEach(a => a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   $('#pageTitle').textContent = TITLES[tab];
@@ -488,13 +637,17 @@ function render(animate = true) {
   v.innerHTML = ({ dashboard: viewDashboard, stocks: () => viewAssets('stocks'), crypto: () => viewAssets('crypto'), funding: viewFunding, news: viewNews })[tab]();
   if (animate) { v.classList.remove('view-in'); void v.offsetWidth; v.classList.add('view-in'); } else window.scrollTo(0, scroll);
   mountCharts(); updateStatus();
+  requestAnimationFrame(() => requestAnimationFrame(() => $$('.level .track i').forEach(i => i.style.width = i.dataset.w + '%')));
 }
 
 function welcome() {
+  const decor = [['a', 'stocks', 1, 4, 6], ['b', 'crypto', .55, 3, 3], ['c', 'stocks', .8, 2, -4], ['d', 'stocks', .35, 1, 2], ['e', 'crypto', .7, 5, 8]].map(([key, kind, v, buys, upl]) => ({ key, kind, v, buys, upl, sym: '', divs: key === 'a' ? 2 : 0 }));
   return `<div class="welcome"><div class="hero">
+    ${gardenSVG(decor, null, { decor: true })}
     <div class="eyebrow">Welcome</div>
-    <h2>Your stocks, crypto and funding — in one place.</h2>
-    <p>Track US stocks in USD (GoTrade), crypto in pesos, and every peso you put in. Prices and news update when you're online; your entries stay saved on this device only — nothing is uploaded, and no one else who opens this link can see them.</p>
+    <h2>Grow a garden out of your investments.</h2>
+    <p>Every stock and coin you own becomes a plant. It grows with its share of your portfolio, sprouts a leaf for every buy, turns autumn-orange when it's down, and the sun shines brighter the more months in a row you keep funding. Track US stocks in USD (GoTrade), crypto in pesos, and every peso you put in.</p>
+    <p class="note">Your entries stay saved on this device only — nothing is uploaded, and no one else who opens this link can see them.</p>
     <div class="welcome-actions">
       <button class="btn btn-primary" data-action="start-fresh">Start my tracker<small>Empty, ready for your entries</small></button>
       <button class="btn" data-action="load-demo">Explore demo<small>Made-up holdings, real prices</small></button>
@@ -538,12 +691,12 @@ function viewDashboard() {
   return `
   <section class="hero">
     <div class="hero-top"><div>
-      <div class="eyebrow">Total portfolio value · PHP</div>
+      <div class="eyebrow">Total value · PHP</div>
       <div class="big num money" data-count="${ok(P.value) ? P.value : ''}">${ok(P.value) ? moneyTxt(P.value, 'PHP', 2) : '—'}</div>
       <div class="sub">${ok(P.upl) ? chip(P.upl, `<span class="money">${moneyTxt(P.upl, 'PHP', 2).replace(/^(?!−)/, P.upl > 0 ? '+' : '')}</span> (${pct(P.uplPct)})`) + ' <span>unrealized</span>' : '<span>Value unavailable' + (partial ? ' — some prices are missing' : fx ? '' : ' — no USD→PHP rate') + '</span>'}
         ${ok(P.day) ? `· <span class="${cls(P.day)}">${money(P.day, 'PHP', { sign: true })} today</span>` : ''}</div>
     </div>
-    <div class="seg" role="group" aria-label="Currency rate">${fx ? `<span class="tag" title="${esc(fx.label)}">₱${fx.rate.toFixed(2)} / $1 · ${esc(fx.short)}</span>` : '<span class="tag cached">No FX rate</span>'}</div></div>
+    ${fx ? `<span class="faint num" style="font-size:12px" title="${esc(fx.label)}">₱${fx.rate.toFixed(2)} / $1 · ${esc(fx.short)}</span>` : '<span class="tag cached">No FX rate</span>'}</div>
     <div class="alloc-bar" aria-label="Allocation">${sShare != null ? `<i style="flex-grow:${sShare};background:var(--stock)"></i><i style="flex-grow:${100 - sShare};background:var(--crypto)"></i>` : ''}</div>
     <div class="legend"><span><i style="background:var(--stock)"></i>US stocks ${sShare != null ? sShare.toFixed(1) + '%' : ''} · ${ok(P.sV) ? money(P.sV, 'PHP', { dec: 0 }) : '—'}</span><span><i style="background:var(--crypto)"></i>Crypto ${sShare != null ? (100 - sShare).toFixed(1) + '%' : ''} · ${ok(P.cV) ? money(P.cV, 'PHP', { dec: 0 }) : '—'}</span></div>
     <div class="hero-stats">
@@ -553,6 +706,7 @@ function viewDashboard() {
       <div><div class="eyebrow">Cash at brokers (est.)</div><div class="v">${ok(P.cashPHP) ? money(P.cashPHP, 'PHP', { dec: 0 }) : '<span class="faint" title="Funding records are missing or incomplete, so cash can\'t be estimated">—</span>'}</div></div>
     </div>
   </section>
+  ${gardenCard(P)}
   <p class="note">${fxNote}. US stocks stay in USD and crypto in PHP on their own tabs; only this combined view converts. Funding is money you put in — it is never counted as profit.</p>
 
   <div class="grid g2 section">
@@ -574,7 +728,7 @@ function viewDashboard() {
 function summaryCard(b, kind) {
   const c = b.cur, label = kind === 'stocks' ? 'US Stocks · GoTrade' : 'Crypto';
   return `<a class="card" href="#${kind}" style="text-decoration:none;display:block">
-    <div class="card-h"><h2><span style="display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--${kind === 'stocks' ? 'stock' : 'crypto'});margin-right:8px"></span>${label}</h2><span class="faint" style="font-size:12px">${c}</span></div>
+    <div class="card-h"><h2><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--${kind === 'stocks' ? 'stock' : 'crypto'});margin-right:8px"></span>${label}</h2><span class="faint" style="font-size:12px">${c}</span></div>
     <div class="grid g2" style="gap:12px">
       <div class="stat"><div class="eyebrow">Market value</div><div class="v">${money(b.value, c)}</div><div class="s">${b.open.length} holding${b.open.length === 1 ? '' : 's'}${b.missing ? ` · <span class="neg">${b.missing} without price</span>` : ''}</div></div>
       <div class="stat"><div class="eyebrow">Unrealized P/L</div><div class="v ${cls(b.upl)}">${money(b.upl, c, { sign: true })}</div><div class="s ${cls(b.upl)}">${pct(b.uplPct)}</div></div>
@@ -684,7 +838,8 @@ function divForm(existing) {
       if (!(t >= 0) || t > a) return err('Tax must be between zero and the dividend.');
       const rec = { id: existing?.id || uid(), ts: existing?.ts || Date.now(), date, sym, amount: a, tax: t, notes: f.notes.value.trim(), src: existing?.src };
       S.dividends = existing ? S.dividends.map(x => x.id === rec.id ? rec : x) : [...(S.dividends || []), rec];
-      markPersonal(); save(); closeSheet(); render(false); toast(existing ? 'Dividend updated' : 'Dividend added');
+      markPersonal(); save(); closeSheet(); render(false); toast(existing ? 'Dividend updated' : 'Dividend added — a berry appeared 🫐');
+      if (!existing) cheer('coin');
     });
   });
 }
@@ -885,7 +1040,8 @@ function txForm(kind, existing, preset) {
       const err = positions(trial, isS ? stockKey : coinKey).error;
       if (err) return showErr(`That would sell more ${err.tx.sym} than you held on ${fmtDate(err.tx.date)} (${qtyFmt(err.held)} held then).`);
       if (isS) S.stocks = trial; else S.crypto = trial;
-      markPersonal(); save(); closeSheet(); render(false); toast(existing ? 'Trade updated' : `${type === 'buy' ? 'Buy' : 'Sell'} of ${rec.sym} added`);
+      markPersonal(); save(); closeSheet(); render(false); toast(existing ? 'Trade updated' : type === 'buy' ? `${rec.sym} planted — a new leaf 🌱` : `Sell of ${rec.sym} added`);
+      if (!existing && type === 'buy') cheer('leaf');
       refreshAll();
     });
   });
@@ -955,8 +1111,10 @@ function fundForm(kind, existing) {
       if (isS) rec.usd = usd > 0 ? usd : null;
       const L = isS ? S.fundStocks : S.fundCrypto;
       if (!existing && L.some(x => x.date === date && Math.abs(x.php - php) < 0.005 && (!isS || Math.abs((x.usd || 0) - (usd || 0)) < 0.005)) && !f.dataset.dupOk) { f.dataset.dupOk = 1; return err('An identical entry already exists for that date. Tap “Add funding” again if this is a second deposit.'); }
+      const lv0 = gardenStats().lvl.i;
       if (existing) L[L.findIndex(x => x.id === existing.id)] = rec; else L.push(rec);
-      markPersonal(); save(); closeSheet(); render(false); toast(existing ? 'Funding updated' : 'Funding added');
+      markPersonal(); save(); closeSheet(); render(false); toast(existing ? 'Funding updated' : 'Funding added — garden watered 💧');
+      if (!existing) cheer('drop', lv0);
     });
   });
 }
@@ -1161,9 +1319,12 @@ document.addEventListener('click', e => {
     case 'import': importBackup(); break;
   }
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#sheet-root').innerHTML) closeSheet(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('#sheet-root').innerHTML) closeSheet();
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('g[role="button"]')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
+});
 window.addEventListener('hashchange', () => { const t = location.hash.slice(1); if (TITLES[t] && t !== tab) { tab = t; closeSheet(); render(); window.scrollTo(0, 0); if (t === 'news' && (!C.news || Date.now() - C.news.fetchedAt > 10 * 60e3)) refreshAll({ news: true }); } });
-let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(mountCharts, 150); });
+let rz, wasNarrow = innerWidth < 640; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { const nw = innerWidth < 640; if (nw !== wasNarrow && tab === 'dashboard') { wasNarrow = nw; render(false); } else mountCharts(); }, 150); });
 window.addEventListener('online', () => { updateStatus(); refreshAll(); });
 window.addEventListener('offline', updateStatus);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - (C.status.lastAt || 0) > 60e3) refreshAll(); });
