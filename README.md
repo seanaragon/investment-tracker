@@ -16,6 +16,17 @@ On Home, every holding is a plant. The garden is only a picture. It never change
 - **Badges**: First seed, 3-month streak, Five plants, Two gardens, First harvest, Weathered a storm, Patient gardener.
 - Adding funding makes it rain, a buy drops leaves, and leveling up showers coins.
 
+## Theme
+
+The tracker has the same look as Money Tracker. Tap the half-circle button in the header to change it:
+
+- **Auto** follows the device.
+- **Light** is the beige Sand look.
+- **Dark** is a warm dark look.
+- **Custom** has 8 presets (Sand, Sage, Blush, Ocean, Lilac, Mocha, Forest, Midnight) plus pickers for the background, text and button colors. It warns you when the text would be hard to read.
+
+The theme is saved on the device and is included in backups.
+
 ## Privacy: where your data lives
 
 - Everything you enter (trades, funding, daily values) is saved **only in your browser's own storage (IndexedDB) on that device**. Nothing is uploaded. The repository has no database and no server.

@@ -60,8 +60,8 @@ const pct = (v, sign = true) => ok(v) ? `${sign && v > 0 ? '+' : v < 0 ? '−' :
 const qtyFmt = v => ok(v) ? (+v.toFixed(8)).toLocaleString('en-US', { maximumFractionDigits: 8 }) : '—';
 const cls = v => !ok(v) || Math.abs(v) < 1e-9 ? 'flat' : v > 0 ? 'pos' : 'neg';
 const chip = (v, txt) => `<span class="chip ${cls(v)}">${cls(v) === 'pos' ? '▲' : cls(v) === 'neg' ? '▼' : ''} ${txt}</span>`;
-function hashColor(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return `linear-gradient(135deg,hsl(${h} 65% 55%),hsl(${(h + 40) % 360} 70% 42%))`; }
-const PALETTE = ['#3DDC97', '#A79BFF', '#F2B84B', '#5EEAD4', '#FF8FA3', '#7DB4FF', '#C9E265', '#E09BFF', '#F08A4B', '#8FD3FF', '#D6C08A', '#8E8E93'];
+function hashColor(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h} 24% 44%)`; }
+const PALETTE = ['#5F7586', '#B58C35', '#627F57', '#BF7A5C', '#8B5E83', '#4F8A8B', '#C9A043', '#7A6A9B', '#9C6B4E', '#6F9161', '#A89C8A', '#8F8576'];
 
 async function fetchWithTimeout(url, ms = 12000, opts = {}) {
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
@@ -88,7 +88,7 @@ const store = {
 
 const defaults = () => ({
   v: 1, mode: 'empty', // empty | demo | personal
-  settings: { theme: 'dark', finnhubKey: '', fxMode: 'live', fxManual: null, hide: false },
+  settings: { look: { mode: 'auto' }, finnhubKey: '', fxMode: 'live', fxManual: null, hide: false },
   stocks: [], crypto: [], fundStocks: [], fundCrypto: [], dividends: [], snapshots: [], coins: {},
 });
 let S = defaults();
@@ -626,8 +626,6 @@ const TITLES = { dashboard: 'Home', stocks: 'US Stocks', crypto: 'Crypto', fundi
 
 function render(animate = true) {
   chartDefs = {}; chartSeq = 0;
-  document.documentElement.dataset.theme = S.settings.theme;
-  document.querySelector('meta[name="theme-color"]').content = S.settings.theme === 'light' ? '#F6F5F1' : '#0B0B0C';
   document.body.classList.toggle('masked', !!S.settings.hide);
   $$('#tabs a').forEach(a => a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   $('#pageTitle').textContent = TITLES[tab];
@@ -1159,7 +1157,7 @@ function holdingSheet(kind, key) {
 function settingsSheet() {
   const s = S.settings, avg = avgFundRate();
   const html = `<div class="form">
-    <div class="set-row"><div><b>Appearance</b></div><div class="seg"><button data-set-theme="dark" aria-pressed="${s.theme === 'dark'}">Dark</button><button data-set-theme="light" aria-pressed="${s.theme === 'light'}">Light</button></div></div>
+    <div class="set-row"><div><b>Theme</b><small>Auto, light, dark or your own colors</small></div><button class="btn btn-sm" data-action="open-theme">Edit theme</button></div>
     <div class="set-group"><h3>US stock prices</h3>
       <p class="note" style="margin-top:0">Without a key, prices come from a free shared snapshot of ${Object.keys(C.snap?.quotes || {}).length || '~150'} popular US stocks and ETFs, refreshed about every 30 minutes (delayed). For real-time prices on any US ticker, get a free key at <a href="https://finnhub.io/register" target="_blank" rel="noopener">finnhub.io</a> and paste it here. The key is stored only on this device and never included in backups.</p>
       <div style="display:flex;gap:8px"><input class="input" id="fhKey" type="password" autocomplete="off" spellcheck="false" placeholder="Finnhub API key (optional)" value="${esc(s.finnhubKey)}"><button class="btn" data-set="save-key">Save</button></div>
@@ -1184,7 +1182,6 @@ function settingsSheet() {
   </div>`;
   openSheet('Settings & your data', html, sh => {
     sh.addEventListener('click', async e => {
-      const th = e.target.closest('[data-set-theme]'); if (th) { S.settings.theme = th.dataset.setTheme; save(); render(false); settingsSheet(); return; }
       const fx = e.target.closest('[data-fx]'); if (fx) { S.settings.fxMode = fx.dataset.fx; save(); render(false); settingsSheet(); return; }
       const a = e.target.closest('[data-set]'); if (!a) return;
       const act = a.dataset.set;
@@ -1198,7 +1195,7 @@ function settingsSheet() {
       if (act === 'save-fx') { const v = num($('#fxManual', sh).value); if (!(v > 20 && v < 120)) return toast('Enter a rate like 58.50'); S.settings.fxManual = v; save(); render(false); settingsSheet(); }
       if (act === 'export') exportBackup();
       if (act === 'import') importBackup();
-      if (act === 'erase') armDelete(a, async () => { const keepTheme = S.settings.theme; S = defaults(); S.settings.theme = keepTheme; await save(); closeSheet(); tab = 'dashboard'; location.hash = '#dashboard'; render(); toast('Everything on this device was erased'); });
+      if (act === 'erase') armDelete(a, async () => { const keepLook = S.settings.look; S = defaults(); S.settings.look = keepLook; await save(); closeSheet(); tab = 'dashboard'; location.hash = '#dashboard'; render(); toast('Everything on this device was erased'); });
     });
   });
 }
@@ -1241,7 +1238,7 @@ function importBackup() {
       $('#doRestore', sh).onclick = async () => {
         const keep = { finnhubKey: S.settings.finnhubKey };
         S = { ...defaults(), ...d, mode: 'personal', settings: { ...defaults().settings, ...d.settings, ...keep } };
-        await save(); markPersonal(); closeSheet(); render(); toast('Backup restored'); refreshAll();
+        await save(); markPersonal(); closeSheet(); applyLook(S.settings.look); render(); toast('Backup restored'); refreshAll();
       };
     });
   };
@@ -1291,6 +1288,70 @@ async function loadDemo() {
   save(); render(); toast('Demo loaded — prices are real, holdings are made up'); refreshAll();
 }
 
+/* ================= theme (same editor as Money Tracker) ================= */
+const LS_LOOK = 'investtrack.look';
+const PRESETS = [
+  { n: 'Sand', bg: '#F1EBE1', ink: '#2A251F', accent: '#2A251F' },
+  { n: 'Sage', bg: '#E8EDE3', ink: '#1F2A1D', accent: '#4D6B43' },
+  { n: 'Blush', bg: '#F7E9E6', ink: '#2F2220', accent: '#B4574F' },
+  { n: 'Ocean', bg: '#E5EEF3', ink: '#182833', accent: '#2C6E91' },
+  { n: 'Lilac', bg: '#ECE8F4', ink: '#25203A', accent: '#6A55A8' },
+  { n: 'Mocha', bg: '#241C17', ink: '#F0E4D6', accent: '#D69A5E' },
+  { n: 'Forest', bg: '#151C17', ink: '#E2EBDF', accent: '#8BBE7A' },
+  { n: 'Midnight', bg: '#12161F', ink: '#E3E8F2', accent: '#86A8F7' },
+];
+const HEX = /^#[0-9a-f]{6}$/i;
+function lum(h) { const n = parseInt(h.slice(1), 16); const c = [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; }
+function contrast(a, b) { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); }
+function normLook(l) {
+  l = l && typeof l === 'object' ? l : {};
+  const mode = ['auto', 'light', 'dark', 'custom'].includes(l.mode) ? l.mode : 'auto';
+  const p = PRESETS[0];
+  return { mode, bg: HEX.test(l.bg) ? l.bg : p.bg, ink: HEX.test(l.ink) ? l.ink : p.ink, accent: HEX.test(l.accent) ? l.accent : p.accent };
+}
+const darkMQ = matchMedia('(prefers-color-scheme: dark)');
+function applyLook(l) {
+  l = normLook(l); const r = document.documentElement;
+  const custom = ['--c-bg', '--c-ink', '--c-accent', '--c-on-accent'];
+  if (l.mode === 'custom') {
+    r.setAttribute('data-look', 'custom');
+    r.style.setProperty('--c-bg', l.bg); r.style.setProperty('--c-ink', l.ink); r.style.setProperty('--c-accent', l.accent);
+    r.style.setProperty('--c-on-accent', contrast(l.accent, '#FFFFFF') >= contrast(l.accent, '#141414') ? '#FFFFFF' : '#141414');
+    r.setAttribute('data-base', lum(l.bg) < .18 ? 'dark' : 'light');
+  } else {
+    custom.forEach(p => r.style.removeProperty(p)); r.removeAttribute('data-base');
+    r.setAttribute('data-look', l.mode === 'dark' || (l.mode === 'auto' && darkMQ.matches) ? 'dark' : 'light');
+  }
+  try { localStorage.setItem(LS_LOOK, JSON.stringify(l)); } catch (e) {}
+  requestAnimationFrame(() => { const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.content = getComputedStyle(document.body).backgroundColor; });
+}
+function setLook(patch) { S.settings.look = normLook({ ...normLook(S.settings.look), ...patch }); applyLook(S.settings.look); save(); renderTheme(); }
+let themeOpen = false;
+function renderTheme() {
+  const panel = $('#themePanel'), l = normLook(S.settings.look);
+  panel.hidden = !themeOpen; $('#themeBtn').setAttribute('aria-expanded', String(themeOpen));
+  if (!themeOpen) return;
+  $$('[data-mode]', panel).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === l.mode)));
+  $('#tpHint').textContent = { auto: 'Follows your phone or computer: light by day, dark if your device is in dark mode.', light: 'Light beige, always.', dark: 'Warm dark, always. Easier on the eyes at night.', custom: 'Pick a preset, then fine-tune the colors.' }[l.mode];
+  $('#tpCustom').hidden = l.mode !== 'custom';
+  if (l.mode === 'custom') {
+    $('#tpSwatches').innerHTML = PRESETS.map(p => `<button type="button" class="sw" data-preset="${p.n}" aria-pressed="${p.bg.toLowerCase() === l.bg.toLowerCase() && p.accent.toLowerCase() === l.accent.toLowerCase()}" style="--a:${p.bg};--b:${p.accent}"><i></i>${p.n}</button>`).join('');
+    for (const [id, k] of [['#cBg', 'bg'], ['#cInk', 'ink'], ['#cAccent', 'accent']]) if (document.activeElement !== $(id)) $(id).value = l[k];
+    $('#tpWarn').hidden = contrast(l.bg, l.ink) >= 4.5;
+  }
+}
+function toggleTheme(open = !themeOpen) { themeOpen = open; renderTheme(); }
+(() => {
+  const panel = $('#themePanel');
+  panel.addEventListener('click', e => {
+    const m = e.target.closest('[data-mode]'); if (m) return setLook({ mode: m.dataset.mode });
+    const p = e.target.closest('[data-preset]'); if (p) { const x = PRESETS.find(q => q.n === p.dataset.preset); if (x) setLook({ mode: 'custom', bg: x.bg, ink: x.ink, accent: x.accent }); }
+  });
+  panel.addEventListener('input', e => { const k = e.target.dataset.k; if (k && HEX.test(e.target.value)) setLook({ [k]: e.target.value }); });
+  document.addEventListener('pointerdown', e => { if (themeOpen && !e.target.closest('#themePanel,#themeBtn')) toggleTheme(false); });
+  darkMQ.addEventListener?.('change', () => { if (normLook(S.settings.look).mode === 'auto') applyLook(S.settings.look); });
+})();
+
 /* ================= events ================= */
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-action]'); if (!a) return;
@@ -1299,7 +1360,10 @@ document.addEventListener('click', e => {
   switch (act) {
     case 'refresh': refreshAll({ manual: true }); break;
     case 'toggle-hide': S.settings.hide = !S.settings.hide; save(); render(false); toast(S.settings.hide ? 'Amounts hidden' : 'Amounts shown'); break;
-    case 'settings': settingsSheet(); break;
+    case 'settings': toggleTheme(false); settingsSheet(); break;
+    case 'theme': toggleTheme(); break;
+    case 'theme-close': toggleTheme(false); break;
+    case 'open-theme': closeSheet(); scrollTo(0, 0); setTimeout(() => toggleTheme(true), 60); break;
     case 'close-sheet': closeSheet(); break;
     case 'period': perfPeriod = a.dataset.v; render(false); break;
     case 'fund-filter': fundFilter = a.dataset.v; render(false); break;
@@ -1320,7 +1384,8 @@ document.addEventListener('click', e => {
   }
 });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && $('#sheet-root').innerHTML) closeSheet();
+  if (e.key === 'Escape' && themeOpen) { toggleTheme(false); $('#themeBtn').focus(); }
+  else if (e.key === 'Escape' && $('#sheet-root').innerHTML) closeSheet();
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('g[role="button"]')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
 });
 window.addEventListener('hashchange', () => { const t = location.hash.slice(1); if (TITLES[t] && t !== tab) { tab = t; closeSheet(); render(); window.scrollTo(0, 0); if (t === 'news' && (!C.news || Date.now() - C.news.fetchedAt > 10 * 60e3)) refreshAll({ news: true }); } });
@@ -1338,6 +1403,8 @@ function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('o
     const saved = await store.get('state'); if (saved) S = { ...defaults(), ...saved, settings: { ...defaults().settings, ...saved.settings } };
     const cache = await store.get('cache'); if (cache) C = { ...C, ...cache, status: { ...(cache.status || {}), lastAt: cache.status?.lastAt } };
   } catch (e) { console.warn('storage unavailable', e); toast('This browser is blocking storage — entries won\'t be saved.'); }
+  if (!S.settings.look) { try { S.settings.look = normLook(JSON.parse(localStorage.getItem(LS_LOOK) || 'null')); } catch (e) { S.settings.look = normLook(); } }
+  applyLook(S.settings.look);
   const t = location.hash.slice(1); if (TITLES[t]) tab = t;
   render();
   refreshAll({ news: tab === 'news' });
