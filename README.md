@@ -3,7 +3,7 @@
 A personal investment tracker that you can install on your phone. It has five tabs: **Home**, **US Stocks** (in USD, for GoTrade), **Crypto** (in PHP), **Funding** and **Market News**.
 It is a plain static site (HTML, CSS and JS, with no build step) hosted on GitHub Pages, the same way as Money Tracker.
 
-## The twist: your portfolio is a garden
+
 
 On Home, every holding is a plant. The garden is only a picture. It never changes any number.
 

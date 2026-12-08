@@ -471,12 +471,11 @@ function spark(vals, color) {
 }
 
 /* ================= the garden (the twist) =================
-   Every holding is a plant. Purely visual — every number shown elsewhere is unchanged.
-   · height  = its share of the portfolio's current value
-   · leaves  = one per buy (stocks: leafy stems with a violet bud, crypto: gold flowers)
-   · colour  = green while it's in profit, autumn orange while it's at a loss
-   · berries = dividends received
-   · the sun = your monthly funding streak ("watering")
+   Every holding is a potted plant. Purely visual: every number shown elsewhere is unchanged.
+   · size    = its share of your portfolio's value
+   · colour  = green and upright while it's in profit, orange and drooping at a loss (a flower at +10% or more)
+   · pot     = blue for a US stock, gold for crypto
+   · watering = months in a row you added money
    · level   = total pesos you have put in (rewards the habit, not market luck) */
 const LEVELS = [[0, 'Seed'], [10000, 'Sprout'], [50000, 'Seedling'], [100000, 'Sapling'], [200000, 'Young tree'], [350000, 'Grove'], [500000, 'Forest'], [1e6, 'Old-growth']];
 function hashN(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967295; }
@@ -512,86 +511,73 @@ function gardenStats(P = portfolio()) {
   return { lvl, streak, watered, last12, badges, funded };
 }
 
-function seasonLine(P) {
-  const prev = ok(P.value) && ok(P.day) ? P.value - P.day : null;
-  const d = ok(prev) && prev > 0 ? P.day / prev * 100 : null;
-  if (!ok(d)) return 'Still air · no change data yet';
-  const [w, e] = d >= 1 ? ['Full bloom', '🌸'] : d > 0.05 ? ['Sunny', '☀️'] : d > -0.05 ? ['Still air', '🍃'] : d > -1 ? ['Breezy', '🌬️'] : ['Stormy', '⛈️'];
-  return `${e} ${w} · ${pct(d)} today`;
-}
-
 function plantsFrom(P) {
-  const r = P.fx?.rate; const divs = {};
-  for (const d of S.dividends || []) divs[d.sym] = (divs[d.sym] || 0) + 1;
+  const r = P.fx?.rate;
   const mk = (p, kind) => {
     const v = kind === 'stocks' ? (ok(p.value) ? p.value : p.cost) * (r || 1) : (ok(p.value) ? p.value : p.cost);
-    return { kind, key: p.key, sym: p.sym, v, upl: p.uplPct, buys: p.txs.filter(t => t.type === 'buy').length, divs: kind === 'stocks' ? divs[p.sym] || 0 : 0 };
+    return { kind, key: p.key, sym: p.sym, v, upl: p.uplPct };
   };
-  return [...P.st.open.map(p => mk(p, 'stocks')), ...P.cr.open.map(p => mk(p, 'crypto'))].filter(p => p.v > 0).sort((a, b) => b.v - a.v);
+  const all = [...P.st.open.map(p => mk(p, 'stocks')), ...P.cr.open.map(p => mk(p, 'crypto'))].filter(p => p.v > 0).sort((a, b) => b.v - a.v);
+  const tot = all.reduce((a, p) => a + p.v, 0) || 1;
+  all.forEach(p => p.share = p.v / tot * 100);
+  return all;
 }
-
-function gardenSVG(plants, stats, { decor = false } = {}) {
-  const narrow = innerWidth < 640, W = decor ? 400 : narrow ? 420 : 720, G = decor ? 150 : 200, H = G + (decor ? 10 : 40), shown = plants.slice(0, 14), extra = plants.length - shown.length;
-  const maxV = Math.max(...shown.map(p => p.v), 1), n = shown.length;
-  // interleave so the tallest plants sit in the middle, smaller ones toward the edges
-  const order = []; shown.forEach((p, i) => i % 2 ? order.push(p) : order.unshift(p));
-  let out = `<svg class="garden" viewBox="0 0 ${W} ${H}" role="group" aria-label="${decor ? 'Decorative garden' : 'Your portfolio as a garden. Tap a plant to open that holding.'}">`;
-  // sun = watering streak
-  if (stats) {
-    const sx = W - (narrow ? 32 : 46), sy = narrow ? 32 : 40, rays = Math.min(12, stats.streak), on = stats.watered;
-    out += `<g class="sun" opacity="${on ? 1 : .4}"><title>Watering streak: ${stats.streak} month${stats.streak === 1 ? '' : 's'} in a row${on ? '' : ' — fund this month to keep it going'}</title>`;
-    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, r1 = 19, r2 = i < rays ? 27 : 22; out += `<line class="ray" x1="${(sx + Math.cos(a) * r1).toFixed(1)}" y1="${(sy + Math.sin(a) * r1).toFixed(1)}" x2="${(sx + Math.cos(a) * r2).toFixed(1)}" y2="${(sy + Math.sin(a) * r2).toFixed(1)}" opacity="${i < rays ? 1 : .25}"/>`; }
-    out += `<circle cx="${sx}" cy="${sy}" r="13" fill="var(--sun)"/><text x="${sx}" y="${sy + 4}" text-anchor="middle" font-size="11" font-weight="700" fill="#0B0B0C" font-family="var(--font)">${stats.streak}</text></g>`;
-  }
-  out += `<rect class="soil" x="0" y="${G}" width="${W}" height="3" rx="1.5"/>`;
-  if (!n) {
-    out += [180, 300, 420, 540].map((x, i) => `<ellipse cx="${x}" cy="${G - 3}" rx="5" ry="3.5" fill="var(--ink-3)" opacity="${.5 - i * .08}"/>`).join('');
-    out += `<text x="${W / 2}" y="${G - 40}" text-anchor="middle" font-size="13" fill="var(--ink-3)" font-family="var(--font)">Nothing planted yet — add a buy to plant your first seed.</text>`;
-    return out + '</svg>';
-  }
-  const slot = (W - (stats ? (narrow ? 60 : 90) : 40)) / n;
-  order.forEach((p, i) => {
-    const j = hashN(p.key), j2 = hashN(p.key + 'x');
-    const x = (narrow ? 10 : 30) + slot * (i + .5) + (j - .5) * slot * .25;
-    const h = (decor ? 40 : 46) + (decor ? 90 : 118) * Math.sqrt(p.v / maxV);
-    const bend = (j2 - .5) * 26 + (ok(p.upl) && p.upl < 0 ? 10 : 0);
-    const loss = ok(p.upl) && p.upl < -0.005, unknown = !ok(p.upl);
-    const c1 = unknown ? 'var(--ink-3)' : loss ? 'var(--autumn)' : 'var(--leaf)', c2 = unknown ? 'var(--ink-3)' : loss ? 'var(--autumn-2)' : 'var(--leaf-2)';
-    const at = t => [x + bend * t * t, G - h * t];
-    const [tx, ty] = at(1);
-    let g = `<path d="M${x.toFixed(1)} ${G} Q${(x + bend * .1).toFixed(1)} ${(G - h * .5).toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)}" stroke="var(--stem)" stroke-width="${(1.6 + 1.6 * Math.sqrt(p.v / maxV)).toFixed(2)}" fill="none" stroke-linecap="round"/>`;
-    const leaves = Math.max(1, Math.min(10, p.buys));
-    for (let k = 0; k < leaves; k++) {
-      const t = .18 + .66 * (k + .5) / leaves, [lx, ly] = at(t), side = k % 2 ? -1 : 1, s = .9 + .55 * (1 - t) + hashN(p.key + k) * .25;
-      const rot = side * (-28 - hashN(p.key + 'r' + k) * 18);
-      g += `<path d="M0 0C6 -7 17 -8 22 0C17 6 6 6 0 0Z" fill="${k % 3 === 1 ? c2 : c1}" transform="translate(${lx.toFixed(1)} ${ly.toFixed(1)}) scale(${(side * s).toFixed(2)} ${s.toFixed(2)}) rotate(${rot.toFixed(0)})"/>`;
-    }
-    if (p.kind === 'crypto') {
-      const pr = 5 + 5 * Math.sqrt(p.v / maxV);
-      for (let k = 0; k < 6; k++) { const a = k * 60 + j * 60; g += `<ellipse cx="${tx.toFixed(1)}" cy="${(ty - pr).toFixed(1)}" rx="${(pr * .55).toFixed(1)}" ry="${pr.toFixed(1)}" fill="var(--crypto)" opacity="${loss ? .55 : .95}" transform="rotate(${a.toFixed(0)} ${tx.toFixed(1)} ${ty.toFixed(1)})"/>`; }
-      g += `<circle cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" r="${(pr * .45).toFixed(1)}" fill="${loss ? 'var(--autumn-2)' : '#8A5A12'}"/>`;
-    } else {
-      g += `<ellipse cx="${tx.toFixed(1)}" cy="${(ty - 4).toFixed(1)}" rx="4.2" ry="6" fill="var(--stock)" opacity="${loss ? .6 : 1}"/>`;
-    }
-    for (let k = 0; k < Math.min(6, p.divs); k++) { const [bx, by] = at(.78 - k * .07); g += `<circle cx="${(bx + (k % 2 ? -7 : 7)).toFixed(1)}" cy="${by.toFixed(1)}" r="3" fill="var(--berry)"/>`; }
-    const dur = (5 + j * 3).toFixed(1), del = (-j * 5).toFixed(1), amp = (loss ? 2.6 : 1.4) + j * .6;
-    const label = decor ? '' : `<text class="lbl" x="${x.toFixed(1)}" y="${G + 18}">${esc(p.sym.slice(0, 6))}</text><text class="pl ${cls(p.upl)}" x="${x.toFixed(1)}" y="${G + 32}">${ok(p.upl) ? pct(p.upl) : '—'}</text>`;
-    const hit = decor ? '' : `<rect class="hit" x="${(x - slot / 2 + 3).toFixed(1)}" y="${(G - h - 22).toFixed(1)}" width="${(slot - 6).toFixed(1)}" height="${(h + 60).toFixed(1)}" rx="12" fill="transparent"/>`;
-    const attrs = decor ? '' : ` tabindex="0" role="button" data-action="holding" data-kind="${p.kind}" data-key="${esc(p.key)}" aria-label="${esc(p.sym)}, ${p.kind === 'stocks' ? 'stock' : 'crypto'}, ${ok(p.upl) ? pct(p.upl) : 'no price'}"`;
-    out += `<g class="plant"${attrs}>${hit}<g class="grow" style="--gd:${(i * .06).toFixed(2)}s"><g class="sway" style="transform-origin:${x.toFixed(1)}px ${G}px;--dur:${dur}s;--delay:${del}s;--amp:${amp.toFixed(1)}deg">${g}</g></g>${label}</g>`;
-  });
-  if (extra > 0) out += `<text x="${W - 12}" y="${G + 32}" text-anchor="end" font-size="11" fill="var(--ink-3)" font-family="var(--font)">+${extra} more</text>`;
-  return out + '</svg>';
+// health in plain words, from the holding's profit/loss %
+function plantMood(upl) {
+  if (!ok(upl)) return { k: 'unknown', w: 'No price yet' };
+  if (upl >= 10) return { k: 'bloom', w: 'Blooming' };
+  if (upl >= 0) return { k: 'up', w: 'Growing' };
+  if (upl > -10) return { k: 'down', w: 'Wilting' };
+  return { k: 'dry', w: 'Very dry' };
+}
+// one potted sprout (the app logo), drawn in an 80×80 box.
+// size = share of your portfolio · colour and droop = profit or loss · pot = stock (blue) or crypto (gold)
+function potSVG(p, maxV) {
+  const s = .45 + .55 * Math.sqrt(p.v / maxV), m = plantMood(p.upl).k;
+  const top = 60 - (12 + 34 * s), k = .9 + .75 * s;
+  const droop = m === 'dry' ? 58 : m === 'down' ? 30 : 0;
+  const bend = m === 'dry' ? 7 : m === 'down' ? 3 : 0;
+  const c1 = { bloom: 'var(--leaf)', up: 'var(--leaf)', down: 'var(--autumn)', dry: 'var(--autumn-2)', unknown: 'var(--ink-3)' }[m];
+  const c2 = { bloom: 'var(--leaf-2)', up: 'var(--leaf-2)', down: 'var(--autumn-2)', dry: 'var(--autumn-2)', unknown: 'var(--ink-3)' }[m];
+  const tx = 40 + bend, f = n => n.toFixed(1);
+  let g = `<path d="M40 61Q40 ${f(top + 14)} ${f(tx)} ${f(top)}" stroke="${m === 'dry' ? 'var(--autumn-2)' : 'var(--leaf-2)'}" stroke-width="${f(2 + s)}" fill="none" stroke-linecap="round"/>`;
+  g += `<path d="M0 0C0 -6 -4 -9.5 -10 -9.5c0 6 4 9.5 10 9.5z" fill="${c2}" transform="translate(${f(tx - bend * .3)} ${f(top + 3 * k)}) rotate(${-droop}) scale(${f(k)})"/>`;
+  g += `<path d="M0 0c0-5 3.5-8.5 10-8.5 0 5.5-3.8 8.5-10 8.5z" fill="${c1}" transform="translate(${f(tx)} ${f(top)}) rotate(${droop}) scale(${f(k)})"/>`;
+  if (m === 'bloom') g += `<circle cx="${f(tx)}" cy="${f(top - 3)}" r="${f(3.2 + s)}" fill="var(--sun)"/><circle cx="${f(tx)}" cy="${f(top - 3)}" r="${f(1.3 + s * .4)}" fill="#8A5A12"/>`;
+  const pot = `<path d="M24 60h32l-3.5 17a2 2 0 0 1-2 1.6h-21a2 2 0 0 1-2-1.6z" fill="var(--${p.kind === 'stocks' ? 'stock' : 'crypto'})"/><rect x="22" y="57" width="36" height="6" rx="2" fill="var(--${p.kind === 'stocks' ? 'stock' : 'crypto'})"/>`;
+  return `<svg viewBox="0 0 80 80" aria-hidden="true"><g class="sway${m === 'dry' || m === 'unknown' ? ' still' : ''}" style="--delay:${(-hashN(p.key) * 5).toFixed(1)}s">${g}</g>${pot}</svg>`;
+}
+function gardenBed(plants, { decor = false } = {}) {
+  if (!plants.length) return `<div class="bed-empty">Nothing planted yet. Add a buy and your first plant appears here.</div>`;
+  const maxV = Math.max(...plants.map(p => p.v), 1);
+  return `<div class="bed">${plants.map((p, i) => {
+    const mood = plantMood(p.upl), inner = `${potSVG(p, maxV)}<b>${esc(p.sym.slice(0, 6))}</b><span class="${cls(p.upl)}">${ok(p.upl) ? pct(p.upl) : '—'}</span>`;
+    return decor ? `<div class="pot" style="--i:${i}">${inner}</div>`
+      : `<button class="pot" style="--i:${i}" data-action="holding" data-kind="${p.kind}" data-key="${esc(p.key)}" aria-label="${esc(p.sym)}, ${p.kind === 'stocks' ? 'stock' : 'crypto'}, ${mood.w}, ${ok(p.upl) ? pct(p.upl) : 'no price'}, ${p.share.toFixed(0)}% of your portfolio">${inner}</button>`;
+  }).join('')}</div>`;
 }
 
 function gardenCard(P) {
   const gs = gardenStats(P), plants = plantsFrom(P), L = gs.lvl;
   const got = gs.badges.filter(b => b.got).length;
+  const up = plants.filter(p => ok(p.upl) && p.upl >= 0).length, down = plants.filter(p => ok(p.upl) && p.upl < 0).length;
+  const summary = !plants.length ? 'Each thing you own becomes a plant.'
+    : `${plants.length} plant${plants.length === 1 ? '' : 's'} · <span class="pos">${up} growing</span> · <span class="neg">${down} wilting</span>`;
+  const mn = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'], cm = +today().slice(5, 7);
+  const months = gs.last12.map((on, i) => ({ on, l: mn[(cm - 12 + i + 12) % 12] }));
   return `<section class="garden-card">
-    <div class="garden-head"><h2>Your garden</h2><span class="streak" title="Months with at least one funding entry (last 12 months)"><span class="dots">${gs.last12.map(o => `<i class="${o ? 'on' : ''}"></i>`).join('')}</span>${gs.streak ? `${gs.streak}-month watering streak` : 'Fund this month to start a streak'}</span><span class="season">${seasonLine(P)}</span></div>
-    ${gardenSVG(plants, gs)}
-    <div class="garden-legend"><span><i style="background:var(--leaf)"></i>in profit</span><span><i style="background:var(--autumn)"></i>at a loss</span><span><i style="background:var(--stock)"></i>stock</span><span><i style="background:var(--crypto)"></i>crypto</span>${(S.dividends || []).length ? '<span><i style="background:var(--berry)"></i>dividend</span>' : ''}<span>height = share of value · leaves = buys · sun = funding streak</span></div>
-    <div class="level"><span>Lv ${L.i + 1} · <b>${L.name}</b></span><span class="track"><i data-w="${L.next ? Math.max(2, Math.min(100, L.next.pct)).toFixed(1) : 100}"></i></span><span>${L.next ? `<span class="money num">${moneyTxt(L.next.need, 'PHP', 0)}</span> to ${L.next.name}` : 'Max level'}</span></div>
+    <div class="garden-head"><h2>Your garden</h2><span class="garden-sum">${summary}</span></div>
+    ${gardenBed(plants)}
+    ${plants.length ? `<div class="garden-key">
+      <span><b>Bigger plant</b> = more of your money</span>
+      <span><b class="pos">Green</b> = up · <b class="neg">orange, drooping</b> = down · <b>flower</b> = up 10%+</span>
+      <span><i style="background:var(--stock)"></i>stock pot · <i style="background:var(--crypto)"></i>crypto pot · tap a plant to open it</span>
+    </div>` : ''}
+    <div class="water">
+      <div class="water-t"><b>💧 ${gs.streak ? `Watered ${gs.streak} month${gs.streak === 1 ? '' : 's'} in a row` : 'Not watered this month'}</b><span>Watering = adding money. ${gs.watered ? 'This month is done.' : 'Add funding this month to keep it going.'}</span></div>
+      <div class="months" aria-label="Months you added money, last 12 months">${months.map(m => `<span class="${m.on ? 'on' : ''}"><i></i>${m.l}</span>`).join('')}</div>
+    </div>
+    <div class="level" title="Your level grows with the total money you put in"><span>Level ${L.i + 1} · <b>${L.name}</b></span><span class="track"><i data-w="${L.next ? Math.max(2, Math.min(100, L.next.pct)).toFixed(1) : 100}"></i></span><span>${L.next ? `<span class="money num">${moneyTxt(L.next.need, 'PHP', 0)}</span> more funding to ${L.next.name}` : "Max level"}</span></div>
     <div class="quest" aria-label="Badges, ${got} of ${gs.badges.length} earned">${gs.badges.map(b => `<span class="badge ${b.got ? 'got' : ''}" title="${esc(b.d)}${b.got ? ' — earned' : ''}"><span class="e">${b.e}</span>${esc(b.t)}</span>`).join('')}</div>
   </section>`;
 }
@@ -639,12 +625,12 @@ function render(animate = true) {
 }
 
 function welcome() {
-  const decor = [['a', 'stocks', 1, 4, 6], ['b', 'crypto', .55, 3, 3], ['c', 'stocks', .8, 2, -4], ['d', 'stocks', .35, 1, 2], ['e', 'crypto', .7, 5, 8]].map(([key, kind, v, buys, upl]) => ({ key, kind, v, buys, upl, sym: '', divs: key === 'a' ? 2 : 0 }));
+  const decor = [['VOO', 'stocks', 1, 6], ['BTC', 'crypto', .6, 14], ['NVDA', 'stocks', .45, -4], ['SOL', 'crypto', .25, -15]].map(([sym, kind, v, upl]) => ({ key: sym, sym, kind, v, upl, share: 0 }));
   return `<div class="welcome"><div class="hero">
-    ${gardenSVG(decor, null, { decor: true })}
+    ${gardenBed(decor, { decor: true })}
     <div class="eyebrow">Welcome</div>
     <h2>Grow a garden out of your investments.</h2>
-    <p>Every stock and coin you own becomes a plant. It grows with its share of your portfolio, sprouts a leaf for every buy, turns autumn-orange when it's down, and the sun shines brighter the more months in a row you keep funding. Track US stocks in USD (GoTrade), crypto in pesos, and every peso you put in.</p>
+    <p>Every stock and coin you own becomes a potted plant. The more money in it, the bigger it grows. It stays green while it's up and turns orange and droops when it's down. Adding money each month is watering. Track US stocks in USD (GoTrade), crypto in pesos, and every peso you put in.</p>
     <p class="note">Your entries stay saved on this device only — nothing is uploaded, and no one else who opens this link can see them.</p>
     <div class="welcome-actions">
       <button class="btn btn-primary" data-action="start-fresh">Start my tracker<small>Empty, ready for your entries</small></button>

@@ -174,27 +174,34 @@ main{padding:18px 0 0;outline:none}
 .garden-head{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
 .garden-head h2{margin:0;font-size:15px;font-weight:600;letter-spacing:-.01em}
 .garden-head .season{font-size:12.5px;color:var(--ink-3);margin-left:auto}
-.garden{width:100%;height:auto;margin-top:8px;overflow:visible;user-select:none}
-.garden .plant{cursor:pointer;outline:none}
-.garden .plant .sway{transform-box:view-box;animation:sway var(--dur,6s) ease-in-out infinite alternate;animation-delay:var(--delay,0s)}
-.garden .plant .grow{transform-box:fill-box;transform-origin:50% 100%;animation:sprout .9s var(--ease) both;animation-delay:var(--gd,0s)}
-.garden .plant:hover .lbl,.garden .plant:focus .lbl{fill:var(--ink)}
-.garden .plant:hover .hit,.garden .plant:focus-visible .hit{fill:var(--track)}
-.garden .lbl{fill:var(--ink-2);font-size:11px;font-weight:500;font-family:var(--mono);text-anchor:middle}
-.garden .pl{font-size:10.5px;font-family:var(--mono);text-anchor:middle}
-.garden .pl.pos{fill:var(--pos)}.garden .pl.neg{fill:var(--autumn-2)}.garden .pl.flat{fill:var(--ink-3)}
-.garden .soil{fill:var(--line-2)}
-.garden .sun{animation:pulse 4s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:center}
-.garden .ray{stroke:var(--sun);stroke-width:2;stroke-linecap:round}
+.garden-sum{font-size:12.5px;color:var(--ink-3);margin-left:auto}
+.garden-sum .pos{color:var(--pos)}.garden-sum .neg{color:var(--autumn-2)}
+.bed{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:6px;margin-top:12px}
+.pot{display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 2px 7px;min-width:0;border:0;border-radius:12px;background:var(--input);color:var(--ink);font:inherit;cursor:pointer;animation:goFade .5s var(--ease) both;animation-delay:calc(var(--i,0) * 40ms)}
+div.pot{cursor:default}
+button.pot:hover,button.pot:focus-visible{background:var(--track);outline:none}
+.pot svg{width:100%;max-width:76px;aspect-ratio:1;display:block;overflow:visible}
+.pot b{font-family:var(--mono);font-size:12px;font-weight:600;letter-spacing:0}
+.pot span{font-family:var(--mono);font-size:11px}
+.pot .pos{color:var(--pos)}.pot .neg{color:var(--autumn-2)}.pot .flat{color:var(--ink-3)}
+.pot .sway{transform-box:view-box;transform-origin:40px 60px;animation:sway 5s ease-in-out infinite alternate;animation-delay:var(--delay,0s);--amp:2.5deg}
+.pot .sway.still{animation:none}
+.bed-empty{margin-top:12px;padding:28px 12px;border:1px dashed var(--line-2);border-radius:12px;text-align:center;color:var(--ink-3);font-size:13px}
 @keyframes sway{from{transform:rotate(calc(var(--amp,1.6deg) * -1))}to{transform:rotate(var(--amp,1.6deg))}}
-@keyframes sprout{from{transform:scaleY(0)}}
-@keyframes pulse{to{transform:scale(1.06)}}
-.garden-legend{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:12px;color:var(--ink-3);margin-top:8px}
-.garden-legend span{display:inline-flex;align-items:center;gap:6px}
-.garden-legend i{width:8px;height:8px;border-radius:50%;display:inline-block}
-.level{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line);font-size:13px;color:var(--ink-2)}
+.garden-key{display:flex;flex-direction:column;gap:3px;margin-top:12px;font-size:12px;color:var(--ink-3);line-height:1.45}
+.garden-key b{color:var(--ink-2);font-weight:600}.garden-key b.pos{color:var(--pos)}.garden-key b.neg{color:var(--autumn-2)}
+.garden-key i{width:8px;height:8px;border-radius:2px;display:inline-block;margin-right:4px;vertical-align:0}
+.water{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.water-t{display:flex;flex-direction:column;gap:2px;font-size:13px}.water-t b{font-weight:600}.water-t span{font-size:12px;color:var(--ink-3)}
+.months{display:flex;gap:4px}
+.months span{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:9.5px;font-family:var(--mono);color:var(--ink-3);width:13px}
+.months i{width:10px;height:10px;border-radius:3px;background:var(--track)}
+.months .on i{background:var(--stock)}
+.months span:last-child{color:var(--ink);font-weight:600}
+.level{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line);font-size:13px;color:var(--ink-2)}
 .level b{color:var(--ink);font-weight:600}
-.level .track{height:6px;border-radius:3px;background:var(--track);overflow:hidden}
+.level>span:first-child{white-space:nowrap}.level>span:last-child{font-size:12px;color:var(--ink-3);text-align:right}
+.level .track{grid-column:1/-1;grid-row:2;height:6px;border-radius:3px;background:var(--track);overflow:hidden}
 .level .track i{display:block;height:100%;border-radius:3px;background:var(--leaf-2);width:0;transition:width 1s var(--ease)}
 .quest{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-top:12px;padding-bottom:2px}
 .quest::-webkit-scrollbar{display:none}
@@ -202,10 +209,6 @@ main{padding:18px 0 0;outline:none}
 .badge .e{font-size:14px;filter:grayscale(1);opacity:.45}
 .badge.got{color:var(--ink);border:1px solid var(--line-2);background:var(--input)}
 .badge.got .e{filter:none;opacity:1}
-.streak{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-2)}
-.streak .dots{display:inline-flex;gap:3px}
-.streak .dots i{width:6px;height:6px;border-radius:2px;background:var(--track)}
-.streak .dots i.on{background:var(--teal)}
 .fx-layer{position:fixed;inset:0;pointer-events:none;z-index:90;overflow:hidden}
 .fx-layer i{position:absolute;top:-20px;display:block;animation:fall var(--t,1.6s) cubic-bezier(.4,.1,.6,1) forwards;animation-delay:var(--d,0s)}
 .fx-layer i.drop{width:2px;height:14px;border-radius:2px;background:linear-gradient(transparent,var(--teal))}
@@ -340,7 +343,7 @@ input[type="date"].input{font-family:var(--mono);font-size:13px;color:var(--ink-
 .welcome .hero{border:1px dashed var(--line-2);border-radius:16px;padding:18px;background:var(--sheet)}
 .welcome h2{font-size:28px;font-weight:600;letter-spacing:-.03em;line-height:1.1;margin:8px 0 10px}
 .welcome p{color:var(--ink-2)}
-.welcome .garden{max-width:400px;margin:0 0 10px}
+.welcome .bed{max-width:380px;margin:0 0 14px;grid-template-columns:repeat(4,1fr)}
 .welcome-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:18px}
 .welcome-actions button{height:auto;padding:12px 14px;flex-direction:column;align-items:flex-start;gap:2px;white-space:normal;text-align:left;border-radius:12px}
 .welcome-actions small{font-weight:400;color:inherit;opacity:.7;font-size:12px}
