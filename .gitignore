@@ -1,0 +1,6 @@
+# market data is published by the workflow to the "data" branch, not committed here
+data/
+# personal backups and broker screenshots must never be committed
+personal/
+*.backup.json
+node_modules/

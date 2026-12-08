@@ -1,0 +1,152 @@
+# Popular US stocks and ETFs priced in the shared delayed snapshot (data/quotes.json).
+# A fixed public list. Any other ticker still works with a free Finnhub key (Settings).
+# Format: TICKER Company name
+AAPL Apple Inc.
+MSFT Microsoft Corp.
+NVDA NVIDIA Corp.
+GOOGL Alphabet Inc. Class A
+GOOG Alphabet Inc. Class C
+AMZN Amazon.com Inc.
+META Meta Platforms Inc.
+TSLA Tesla Inc.
+BRK-B Berkshire Hathaway Class B
+AVGO Broadcom Inc.
+TSM Taiwan Semiconductor ADR
+AMD Advanced Micro Devices
+INTC Intel Corp.
+QCOM Qualcomm Inc.
+MU Micron Technology
+ARM Arm Holdings ADR
+ASML ASML Holding ADR
+SMCI Super Micro Computer
+PLTR Palantir Technologies
+SNOW Snowflake Inc.
+CRM Salesforce Inc.
+ORCL Oracle Corp.
+ADBE Adobe Inc.
+NOW ServiceNow Inc.
+IBM IBM Corp.
+CSCO Cisco Systems
+NFLX Netflix Inc.
+DIS Walt Disney Co.
+SPOT Spotify Technology
+UBER Uber Technologies
+ABNB Airbnb Inc.
+SHOP Shopify Inc.
+XYZ Block Inc.
+PYPL PayPal Holdings
+COIN Coinbase Global
+HOOD Robinhood Markets
+MSTR Strategy Inc.
+MARA MARA Holdings
+RIOT Riot Platforms
+SOFI SoFi Technologies
+RBLX Roblox Corp.
+U Unity Software
+SNAP Snap Inc.
+PINS Pinterest Inc.
+RDDT Reddit Inc.
+DDOG Datadog Inc.
+NET Cloudflare Inc.
+CRWD CrowdStrike Holdings
+PANW Palo Alto Networks
+ZS Zscaler Inc.
+MDB MongoDB Inc.
+TTD The Trade Desk
+APP AppLovin Corp.
+RKLB Rocket Lab
+SPCX Space Exploration Technologies Corp.
+IONQ IonQ Inc.
+RGTI Rigetti Computing
+SOUN SoundHound AI
+AI C3.ai Inc.
+PATH UiPath Inc.
+DELL Dell Technologies
+HPQ HP Inc.
+V Visa Inc.
+MA Mastercard Inc.
+JPM JPMorgan Chase
+BAC Bank of America
+WFC Wells Fargo
+GS Goldman Sachs
+MS Morgan Stanley
+C Citigroup Inc.
+AXP American Express
+BLK BlackRock Inc.
+SCHW Charles Schwab
+JNJ Johnson & Johnson
+UNH UnitedHealth Group
+LLY Eli Lilly
+NVO Novo Nordisk ADR
+PFE Pfizer Inc.
+MRK Merck & Co.
+ABBV AbbVie Inc.
+MRNA Moderna Inc.
+HIMS Hims & Hers Health
+WMT Walmart Inc.
+COST Costco Wholesale
+TGT Target Corp.
+HD Home Depot
+LOW Lowe's Companies
+MCD McDonald's Corp.
+SBUX Starbucks Corp.
+CMG Chipotle Mexican Grill
+KO Coca-Cola Co.
+PEP PepsiCo Inc.
+PG Procter & Gamble
+NKE Nike Inc.
+LULU Lululemon Athletica
+BABA Alibaba Group ADR
+PDD PDD Holdings ADR
+JD JD.com ADR
+NIO NIO Inc. ADR
+XOM Exxon Mobil
+CVX Chevron Corp.
+OXY Occidental Petroleum
+BA Boeing Co.
+LMT Lockheed Martin
+GE GE Aerospace
+CAT Caterpillar Inc.
+F Ford Motor Co.
+GM General Motors
+RIVN Rivian Automotive
+LCID Lucid Group
+T AT&T Inc.
+VZ Verizon Communications
+TMUS T-Mobile US
+O Realty Income
+SPY SPDR S&P 500 ETF
+VOO Vanguard S&P 500 ETF
+IVV iShares Core S&P 500 ETF
+VTI Vanguard Total Stock Market ETF
+QQQ Invesco QQQ Trust
+QQQM Invesco Nasdaq 100 ETF
+VT Vanguard Total World Stock ETF
+VXUS Vanguard Total International Stock ETF
+SCHD Schwab US Dividend Equity ETF
+VYM Vanguard High Dividend Yield ETF
+JEPI JPMorgan Equity Premium Income ETF
+JEPQ JPMorgan Nasdaq Equity Premium Income ETF
+DIA SPDR Dow Jones Industrial Average ETF
+IWM iShares Russell 2000 ETF
+VUG Vanguard Growth ETF
+VGT Vanguard Information Technology ETF
+XLK Technology Select Sector SPDR
+SMH VanEck Semiconductor ETF
+SOXX iShares Semiconductor ETF
+SOXL Direxion Daily Semiconductor Bull 3X
+TQQQ ProShares UltraPro QQQ
+ARKK ARK Innovation ETF
+XLF Financial Select Sector SPDR
+XLE Energy Select Sector SPDR
+XLV Health Care Select Sector SPDR
+GLD SPDR Gold Shares
+IAU iShares Gold Trust
+SLV iShares Silver Trust
+TLT iShares 20+ Year Treasury Bond ETF
+BND Vanguard Total Bond Market ETF
+SGOV iShares 0-3 Month Treasury Bond ETF
+IBIT iShares Bitcoin Trust
+FBTC Fidelity Wise Origin Bitcoin Fund
+ETHA iShares Ethereum Trust
+BITO ProShares Bitcoin Strategy ETF
