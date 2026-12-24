@@ -610,10 +610,25 @@ let tab = 'dashboard', perfPeriod = '3M', newsCat = 'us', newsTopic = 'all', new
 let openSheetSym = null, openSheetCoin = null;
 const TITLES = { dashboard: 'Home', stocks: 'US Stocks', crypto: 'Crypto', funding: 'Funding', news: 'Market News' };
 
+function syncTabBubble(animate = true) {
+  const nav = $('#tabs'), bubble = $('#tabBubble');
+  const active = nav?.querySelector('a[aria-current="page"]');
+  if (!nav || !bubble || !active) return;
+  const nr = nav.getBoundingClientRect(), ar = active.getBoundingClientRect();
+  if (!ar.width) return;
+  const x = ar.left - nr.left - (nav.clientLeft || 0);
+  if (!animate) nav.classList.add('no-anim');
+  bubble.style.width = ar.width.toFixed(2) + 'px';
+  bubble.style.transform = `translate3d(${x.toFixed(2)}px,0,0)`;
+  nav.classList.add('has-bubble');
+  if (!animate) { void bubble.offsetWidth; nav.classList.remove('no-anim'); }
+}
+
 function render(animate = true) {
   chartDefs = {}; chartSeq = 0;
   document.body.classList.toggle('masked', !!S.settings.hide);
   $$('#tabs a').forEach(a => a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  syncTabBubble(animate && $('#tabs')?.classList.contains('has-bubble'));
   $('#pageTitle').textContent = TITLES[tab];
   $('#banner').innerHTML = S.mode === 'demo' ? `<div class="banner"><b>Demo data</b> These holdings and deposits are made up so you can look around. Prices and news are real.<button class="btn btn-sm" data-action="reset-demo">Clear demo &amp; start my own</button></div>` : '';
   const v = $('#view');
@@ -711,8 +726,8 @@ function viewDashboard() {
 
 function summaryCard(b, kind) {
   const c = b.cur, label = kind === 'stocks' ? 'US Stocks · GoTrade' : 'Crypto';
-  return `<a class="card" href="#${kind}" style="text-decoration:none;display:block">
-    <div class="card-h"><h2><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--${kind === 'stocks' ? 'stock' : 'crypto'});margin-right:8px"></span>${label}</h2><span class="faint" style="font-size:12px">${c}</span></div>
+  return `<a class="card card-link" href="#${kind}">
+    <div class="card-h"><h2><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--${kind === 'stocks' ? 'stock' : 'crypto'});margin-right:8px"></span>${label}</h2><span class="faint" style="display:inline-flex;align-items:center;gap:4px;font-size:12px">${c}<svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5"/></svg></span></div>
     <div class="grid g2" style="gap:12px">
       <div class="stat"><div class="eyebrow">Market value</div><div class="v">${money(b.value, c)}</div><div class="s">${b.open.length} holding${b.open.length === 1 ? '' : 's'}${b.missing ? ` · <span class="neg">${b.missing} without price</span>` : ''}</div></div>
       <div class="stat"><div class="eyebrow">Unrealized P/L</div><div class="v ${cls(b.upl)}">${money(b.upl, c, { sign: true })}</div><div class="s ${cls(b.upl)}">${pct(b.uplPct)}</div></div>
@@ -873,7 +888,7 @@ function viewFunding() {
     <div class="card stat"><div class="eyebrow">PHP → US stocks</div><div class="v">${money(phpS, 'PHP')}</div><div class="s">${S.fundStocks.length} deposit${S.fundStocks.length === 1 ? '' : 's'}</div></div>
     <div class="card stat"><div class="eyebrow">USD received in GoTrade</div><div class="v">${money(usdS, 'USD')}</div><div class="s">${avg ? `avg ₱${avg.rate.toFixed(4)} per $1` : 'no USD amounts yet'}${S.fundStocks.some(f => !(f.usd > 0)) ? ` · <span class="neg">${S.fundStocks.filter(f => !(f.usd > 0)).length} missing USD</span>` : ''}</div></div>
     <div class="card stat"><div class="eyebrow">PHP → crypto</div><div class="v">${money(phpC, 'PHP')}</div><div class="s">${S.fundCrypto.length} deposit${S.fundCrypto.length === 1 ? '' : 's'}</div></div>
-    <div class="card stat" style="background-image:var(--glow)"><div class="eyebrow">Total contributed</div><div class="v">${money(phpS + phpC, 'PHP')}</div><div class="s">all funding, in pesos</div></div>
+    <div class="card stat"><div class="eyebrow">Total contributed</div><div class="v">${money(phpS + phpC, 'PHP')}</div><div class="s">all funding, in pesos</div></div>
   </div>
   <div class="section" style="display:flex;gap:8px;flex-wrap:wrap">
     <button class="btn btn-primary" data-action="add-fund" data-kind="stocks"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Fund GoTrade (PHP → USD)</button>
@@ -943,14 +958,52 @@ function viewNews() {
 }
 
 /* ================= sheets (forms) ================= */
+let sheetCloseT = null;
 function openSheet(title, html, onMount) {
   closeSheet(true);
   $('#sheet-root').innerHTML = `<div class="scrim" data-action="close-sheet"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="grip"></div><div class="sheet-h"><h2>${esc(title)}</h2><button class="icon-btn" data-action="close-sheet" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>${html}</div>`;
   document.body.style.overflow = 'hidden';
-  onMount?.($('#sheet-root .sheet'));
+  const sh = $('#sheet-root .sheet');
+  // swipe down on grip or sheet header to dismiss on mobile
+  let dragY0 = null, dragDy = 0, dragT0 = 0;
+  const onDown = e => {
+    if (innerWidth > 760 || e.button > 0 || e.target.closest('button,a,input')) return;
+    if (!e.target.closest('.grip,.sheet-h')) return;
+    dragY0 = e.clientY; dragDy = 0; dragT0 = Date.now();
+    sh.style.transition = 'none';
+    sh.setPointerCapture?.(e.pointerId);
+  };
+  const onMove = e => {
+    if (dragY0 == null) return;
+    dragDy = Math.max(0, e.clientY - dragY0);
+    sh.style.transform = `translate3d(0,${dragDy}px,0)`;
+  };
+  const onUp = () => {
+    if (dragY0 == null) return;
+    const fast = dragDy > 36 && Date.now() - dragT0 < 220;
+    dragY0 = null;
+    if (dragDy > 95 || fast) { sh.style.transition = ''; closeSheet(); }
+    else { sh.style.transition = 'transform .28s var(--spring)'; sh.style.transform = ''; setTimeout(() => { if (sh.isConnected) sh.style.transition = ''; }, 300); }
+  };
+  sh.addEventListener('pointerdown', onDown);
+  sh.addEventListener('pointermove', onMove);
+  sh.addEventListener('pointerup', onUp);
+  sh.addEventListener('pointercancel', onUp);
+  onMount?.(sh);
   setTimeout(() => $('#sheet-root .sheet [autofocus]')?.focus(), 60);
 }
-function closeSheet(silent) { $('#sheet-root').innerHTML = ''; document.body.style.overflow = ''; openSheetSym = openSheetCoin = null; }
+function closeSheet(silent) {
+  clearTimeout(sheetCloseT); sheetCloseT = null;
+  const root = $('#sheet-root');
+  openSheetSym = openSheetCoin = null;
+  if (silent || !root.innerHTML || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    root.innerHTML = ''; document.body.style.overflow = ''; return;
+  }
+  const sh = $('.sheet', root), sc = $('.scrim', root);
+  if (!sh) { root.innerHTML = ''; document.body.style.overflow = ''; return; }
+  sh.classList.add('closing'); sc?.classList.add('closing');
+  sheetCloseT = setTimeout(() => { root.innerHTML = ''; document.body.style.overflow = ''; sheetCloseT = null; }, 190);
+}
 const field = (label, inner, hint) => `<label class="field"><span>${label}</span>${inner}${hint ? `<small>${hint}</small>` : ''}</label>`;
 const inp = (name, attrs = '') => `<input class="input" name="${name}" ${attrs}>`;
 const pre = (sym, name, attrs = '') => `<div class="prefix"><i>${sym}</i>${inp(name, attrs)}</div>`;
@@ -1375,7 +1428,9 @@ document.addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('g[role="button"]')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
 });
 window.addEventListener('hashchange', () => { const t = location.hash.slice(1); if (TITLES[t] && t !== tab) { tab = t; closeSheet(); render(); window.scrollTo(0, 0); if (t === 'news' && (!C.news || Date.now() - C.news.fetchedAt > 10 * 60e3)) refreshAll({ news: true }); } });
-let rz, wasNarrow = innerWidth < 640; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { const nw = innerWidth < 640; if (nw !== wasNarrow && tab === 'dashboard') { wasNarrow = nw; render(false); } else mountCharts(); }, 150); });
+let rz, wasNarrow = innerWidth < 640; window.addEventListener('resize', () => { syncTabBubble(false); clearTimeout(rz); rz = setTimeout(() => { const nw = innerWidth < 640; if (nw !== wasNarrow && tab === 'dashboard') { wasNarrow = nw; render(false); } else { mountCharts(); syncTabBubble(false); } }, 150); });
+window.addEventListener('scroll', () => { $('.top')?.classList.toggle('scrolled', window.scrollY > 8); }, { passive: true });
+document.fonts?.ready?.then(() => syncTabBubble(false));
 window.addEventListener('online', () => { updateStatus(); refreshAll(); });
 window.addEventListener('offline', updateStatus);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - (C.status.lastAt || 0) > 60e3) refreshAll(); });

@@ -32,6 +32,7 @@ var dark=l.mode==="dark"||(l.mode!=="light"&&matchMedia("(prefers-color-scheme: 
     <div class="top-row">
       <div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M16 28V15" stroke="var(--leaf-2)" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M16 17C16 11 12 7.5 6 7.5c0 6 4 9.5 10 9.5z" fill="var(--leaf-2)"/><path d="M16 14c0-5 3.5-8.5 10-8.5 0 5.5-3.8 8.5-10 8.5z" fill="var(--leaf)"/></svg></span><span>Invest<b>Track</b></span></div>
       <nav class="tabs" id="tabs" aria-label="Sections">
+        <span class="tab-bubble" id="tabBubble" aria-hidden="true"></span>
         <a href="#dashboard" data-tab="dashboard"><svg viewBox="0 0 24 24"><path d="M12 21v-8M12 14c0-4-3-6.5-7-6.5 0 4 3 6.5 7 6.5zM12 12c0-3.5 2.5-6 6.5-6 0 3.8-2.6 6-6.5 6zM5 21h14"/></svg><span>Home</span></a>
         <a href="#stocks" data-tab="stocks"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>US Stocks</span></a>
         <a href="#crypto" data-tab="crypto"><svg viewBox="0 0 24 24"><path d="M9 6h5.5a3 3 0 010 6H9zm0 6h6.5a3 3 0 010 6H9zM9 4v16M7 6h2M7 18h2M11 3v3M11 18v3M14 3v3M14 18v3"/></svg><span>Crypto</span></a>
