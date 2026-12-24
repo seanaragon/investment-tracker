@@ -610,25 +610,37 @@ let tab = 'dashboard', perfPeriod = '3M', newsCat = 'us', newsTopic = 'all', new
 let openSheetSym = null, openSheetCoin = null;
 const TITLES = { dashboard: 'Home', stocks: 'US Stocks', crypto: 'Crypto', funding: 'Funding', news: 'Market News' };
 
-function syncTabBubble(animate = true) {
-  const nav = $('#tabs'), bubble = $('#tabBubble');
-  const active = nav?.querySelector('a[aria-current="page"]');
-  if (!nav || !bubble || !active) return;
-  const nr = nav.getBoundingClientRect(), ar = active.getBoundingClientRect();
-  if (!ar.width) return;
-  const x = ar.left - nr.left - (nav.clientLeft || 0);
-  if (!animate) nav.classList.add('no-anim');
-  bubble.style.width = ar.width.toFixed(2) + 'px';
-  bubble.style.transform = `translate3d(${x.toFixed(2)}px,0,0)`;
-  nav.classList.add('has-bubble');
-  if (!animate) { void bubble.offsetWidth; nav.classList.remove('no-anim'); }
+const TAB_ORDER = ['dashboard', 'stocks', 'crypto', 'funding', 'news'];
+let lastDockSlot = -1;
+function bumpAnim(el, clsName) {
+  if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  el.classList.remove(clsName);
+  void el.offsetWidth;
+  el.classList.add(clsName);
+  el.addEventListener('animationend', () => el.classList.remove(clsName), { once: true });
+}
+function renderDock(animate = true) {
+  const ind = $('#dockInd'), links = $$('#tabs a');
+  const slot = Math.max(0, TAB_ORDER.indexOf(tab));
+  links.forEach((a, i) => {
+    if (i === slot) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+  if (!ind) return;
+  const first = lastDockSlot === -1;
+  if (first || !animate) ind.classList.add('no-anim');
+  ind.style.transform = `translateX(${slot * 100}%)`;
+  if (first || !animate) { void ind.offsetWidth; ind.classList.remove('no-anim'); }
+  if (!first && lastDockSlot !== slot && animate) {
+    bumpAnim(ind, 'morph');
+    bumpAnim(links[slot], 'pop');
+  }
+  lastDockSlot = slot;
 }
 
 function render(animate = true) {
   chartDefs = {}; chartSeq = 0;
   document.body.classList.toggle('masked', !!S.settings.hide);
-  $$('#tabs a').forEach(a => a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-  syncTabBubble(animate && $('#tabs')?.classList.contains('has-bubble'));
+  renderDock(animate);
   $('#pageTitle').textContent = TITLES[tab];
   $('#banner').innerHTML = S.mode === 'demo' ? `<div class="banner"><b>Demo data</b> These holdings and deposits are made up so you can look around. Prices and news are real.<button class="btn btn-sm" data-action="reset-demo">Clear demo &amp; start my own</button></div>` : '';
   const v = $('#view');
@@ -1349,6 +1361,21 @@ function normLook(l) {
   return { mode, bg: HEX.test(l.bg) ? l.bg : p.bg, ink: HEX.test(l.ink) ? l.ink : p.ink, accent: HEX.test(l.accent) ? l.accent : p.accent };
 }
 const darkMQ = matchMedia('(prefers-color-scheme: dark)');
+function setMetaTag(name, val) {
+  document.querySelectorAll('meta[name="' + name + '"]').forEach(m => m.remove());
+  const m = document.createElement('meta'); m.name = name; m.content = val;
+  document.head.appendChild(m);
+}
+function syncSystemBars(l) {
+  const dark = l.mode === 'dark' || (l.mode === 'custom' && lum(l.bg) < .18) || (l.mode === 'auto' && darkMQ.matches);
+  const bg = l.mode === 'custom' ? l.bg : (dark ? '#1B1815' : '#F1EBE1');
+  const r = document.documentElement;
+  r.style.colorScheme = dark ? 'dark' : 'light';
+  r.style.backgroundColor = bg;
+  if (document.body) document.body.style.backgroundColor = bg;
+  setMetaTag('color-scheme', dark ? 'dark' : 'light');
+  setMetaTag('theme-color', bg);
+}
 function applyLook(l) {
   l = normLook(l); const r = document.documentElement;
   const custom = ['--c-bg', '--c-ink', '--c-accent', '--c-on-accent'];
@@ -1362,7 +1389,7 @@ function applyLook(l) {
     r.setAttribute('data-look', l.mode === 'dark' || (l.mode === 'auto' && darkMQ.matches) ? 'dark' : 'light');
   }
   try { localStorage.setItem(LS_LOOK, JSON.stringify(l)); } catch (e) {}
-  requestAnimationFrame(() => { const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.content = getComputedStyle(document.body).backgroundColor; });
+  syncSystemBars(l);
 }
 function setLook(patch) { S.settings.look = normLook({ ...normLook(S.settings.look), ...patch }); applyLook(S.settings.look); save(); renderTheme(); }
 let themeOpen = false;
@@ -1428,9 +1455,7 @@ document.addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('g[role="button"]')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
 });
 window.addEventListener('hashchange', () => { const t = location.hash.slice(1); if (TITLES[t] && t !== tab) { tab = t; closeSheet(); render(); window.scrollTo(0, 0); if (t === 'news' && (!C.news || Date.now() - C.news.fetchedAt > 10 * 60e3)) refreshAll({ news: true }); } });
-let rz, wasNarrow = innerWidth < 640; window.addEventListener('resize', () => { syncTabBubble(false); clearTimeout(rz); rz = setTimeout(() => { const nw = innerWidth < 640; if (nw !== wasNarrow && tab === 'dashboard') { wasNarrow = nw; render(false); } else { mountCharts(); syncTabBubble(false); } }, 150); });
-window.addEventListener('scroll', () => { $('.top')?.classList.toggle('scrolled', window.scrollY > 8); }, { passive: true });
-document.fonts?.ready?.then(() => syncTabBubble(false));
+let rz, wasNarrow = innerWidth < 640; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { const nw = innerWidth < 640; if (nw !== wasNarrow && tab === 'dashboard') { wasNarrow = nw; render(false); } else mountCharts(); }, 150); });
 window.addEventListener('online', () => { updateStatus(); refreshAll(); });
 window.addEventListener('offline', updateStatus);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - (C.status.lastAt || 0) > 60e3) refreshAll(); });

@@ -3,11 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#F1EBE1">
 <meta name="description" content="Track US stocks, crypto and the money you put in. Works offline; your data stays on your device.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Invest">
 <title>Investment Tracker</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -18,12 +17,18 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="styles.css">
 <script>
-/* apply the saved look before the first paint (same idea as Money Tracker) */
+/* apply the saved look + system bar colors before first paint (same as Money Tracker) */
 (function(){try{var l=JSON.parse(localStorage.getItem("investtrack.look")||"null")||{mode:"auto"},r=document.documentElement,hx=/^#[0-9a-f]{6}$/i;
-if(l.mode==="custom"&&hx.test(l.bg)&&hx.test(l.ink)&&hx.test(l.accent)){var L=function(h){var n=parseInt(h.slice(1),16);var c=[n>>16&255,n>>8&255,n&255].map(function(v){v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*c[0]+.7152*c[1]+.0722*c[2]};
-var a=L(l.accent),d=L("#141414");r.setAttribute("data-look","custom");r.style.setProperty("--c-bg",l.bg);r.style.setProperty("--c-ink",l.ink);r.style.setProperty("--c-accent",l.accent);
-r.style.setProperty("--c-on-accent",(1.05/(a+.05))>=((a+.05)/(d+.05))?"#FFFFFF":"#141414");r.setAttribute("data-base",L(l.bg)<.18?"dark":"light");return}
-var dark=l.mode==="dark"||(l.mode!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);r.setAttribute("data-look",dark?"dark":"light")}catch(e){}})();
+var L=function(h){var n=parseInt(h.slice(1),16);var c=[n>>16&255,n>>8&255,n&255].map(function(v){v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*c[0]+.7152*c[1]+.0722*c[2]};
+var isCustom=l.mode==="custom"&&hx.test(l.bg)&&hx.test(l.ink)&&hx.test(l.accent);
+var dark=isCustom?L(l.bg)<.18:(l.mode==="dark"||(l.mode!=="light"&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches));
+var bg=isCustom?l.bg:(dark?"#1B1815":"#F1EBE1");
+if(isCustom){var a=L(l.accent),d=L("#141414");r.setAttribute("data-look","custom");r.style.setProperty("--c-bg",l.bg);r.style.setProperty("--c-ink",l.ink);r.style.setProperty("--c-accent",l.accent);
+r.style.setProperty("--c-on-accent",(1.05/(a+.05))>=((a+.05)/(d+.05))?"#FFFFFF":"#141414");r.setAttribute("data-base",dark?"dark":"light")}
+else{r.setAttribute("data-look",dark?"dark":"light")}
+r.style.colorScheme=dark?"dark":"light";r.style.backgroundColor=bg;
+var add=function(n,v){var e=document.createElement("meta");e.name=n;e.content=v;document.head.appendChild(e)};
+add("color-scheme",dark?"dark":"light");add("theme-color",bg);}catch(e){}})();
 </script>
 </head>
 <body>
@@ -31,14 +36,6 @@ var dark=l.mode==="dark"||(l.mode!=="light"&&matchMedia("(prefers-color-scheme: 
   <header class="top">
     <div class="top-row">
       <div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M16 28V15" stroke="var(--leaf-2)" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M16 17C16 11 12 7.5 6 7.5c0 6 4 9.5 10 9.5z" fill="var(--leaf-2)"/><path d="M16 14c0-5 3.5-8.5 10-8.5 0 5.5-3.8 8.5-10 8.5z" fill="var(--leaf)"/></svg></span><span>Invest<b>Track</b></span></div>
-      <nav class="tabs" id="tabs" aria-label="Sections">
-        <span class="tab-bubble" id="tabBubble" aria-hidden="true"></span>
-        <a href="#dashboard" data-tab="dashboard"><svg viewBox="0 0 24 24"><path d="M12 21v-8M12 14c0-4-3-6.5-7-6.5 0 4 3 6.5 7 6.5zM12 12c0-3.5 2.5-6 6.5-6 0 3.8-2.6 6-6.5 6zM5 21h14"/></svg><span>Home</span></a>
-        <a href="#stocks" data-tab="stocks"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>US Stocks</span></a>
-        <a href="#crypto" data-tab="crypto"><svg viewBox="0 0 24 24"><path d="M9 6h5.5a3 3 0 010 6H9zm0 6h6.5a3 3 0 010 6H9zM9 4v16M7 6h2M7 18h2M11 3v3M11 18v3M14 3v3M14 18v3"/></svg><span>Crypto</span></a>
-        <a href="#funding" data-tab="funding"><svg viewBox="0 0 24 24"><path d="M12 3v18M17 7.5C17 5.6 14.8 4.5 12 4.5S7 5.6 7 7.5s2 2.7 5 3.4 5 1.7 5 3.6-2.2 3-5 3-5-1.1-5-3"/></svg><span>Funding</span></a>
-        <a href="#news" data-tab="news"><svg viewBox="0 0 24 24"><path d="M4 5h13v14H6a2 2 0 01-2-2zM17 9h3v8a2 2 0 01-2 2M8 9h5M8 13h5M8 16h3"/></svg><span>News</span></a>
-      </nav>
       <h1 class="page-title" id="pageTitle">Home</h1>
       <div class="top-actions">
         <button class="status-pill" id="statusPill" data-action="refresh" title="Refresh prices"><i></i><span>…</span></button>
@@ -69,6 +66,16 @@ var dark=l.mode==="dark"||(l.mode!=="light"&&matchMedia("(prefers-color-scheme: 
   </header>
   <div id="banner"></div>
   <main id="view" tabindex="-1"></main>
+</div>
+<div class="dock-wrap" id="dockWrap">
+  <nav class="dock-pill" id="tabs" aria-label="Sections">
+    <span class="dock-ind" id="dockInd" aria-hidden="true"></span>
+    <a class="dock-btn" href="#dashboard" data-tab="dashboard"><svg viewBox="0 0 24 24"><path d="M12 21v-8M12 14c0-4-3-6.5-7-6.5 0 4 3 6.5 7 6.5zM12 12c0-3.5 2.5-6 6.5-6 0 3.8-2.6 6-6.5 6zM5 21h14"/></svg><span>Home</span></a>
+    <a class="dock-btn" href="#stocks" data-tab="stocks"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>US Stocks</span></a>
+    <a class="dock-btn" href="#crypto" data-tab="crypto"><svg viewBox="0 0 24 24"><path d="M9 6h5.5a3 3 0 010 6H9zm0 6h6.5a3 3 0 010 6H9zM9 4v16M7 6h2M7 18h2M11 3v3M11 18v3M14 3v3M14 18v3"/></svg><span>Crypto</span></a>
+    <a class="dock-btn" href="#funding" data-tab="funding"><svg viewBox="0 0 24 24"><path d="M12 3v18M17 7.5C17 5.6 14.8 4.5 12 4.5S7 5.6 7 7.5s2 2.7 5 3.4 5 1.7 5 3.6-2.2 3-5 3-5-1.1-5-3"/></svg><span>Funding</span></a>
+    <a class="dock-btn" href="#news" data-tab="news"><svg viewBox="0 0 24 24"><path d="M4 5h13v14H6a2 2 0 01-2-2zM17 9h3v8a2 2 0 01-2 2M8 9h5M8 13h5M8 16h3"/></svg><span>News</span></a>
+  </nav>
 </div>
 <div id="sheet-root"></div>
 <div id="toast" role="status" aria-live="polite"></div>
