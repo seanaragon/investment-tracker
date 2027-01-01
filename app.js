@@ -1019,57 +1019,211 @@ function closeSheet(silent) {
 const field = (label, inner, hint) => `<label class="field"><span>${label}</span>${inner}${hint ? `<small>${hint}</small>` : ''}</label>`;
 const inp = (name, attrs = '') => `<input class="input" name="${name}" ${attrs}>`;
 const pre = (sym, name, attrs = '') => `<div class="prefix"><i>${sym}</i>${inp(name, attrs)}</div>`;
+const yesterday = () => { const d = new Date(); d.setDate(d.getDate() - 1); return localDate(d); };
+const trimDec = (v, d) => ok(v) ? v.toFixed(d).replace(/\.?0+$/, '') : '';
+function dateFieldHTML(val) {
+  const td = today(), yd = yesterday(), isTd = val === td, isYd = val === yd, custom = !isTd && !isYd;
+  return `<div class="field"><span>Date</span>
+    <div class="quick-pills" role="group" aria-label="Date">
+      <button type="button" data-dp="today" aria-pressed="${isTd}">Today</button>
+      <button type="button" data-dp="yesterday" aria-pressed="${isYd}">Yesterday</button>
+      <button type="button" data-dp="pick" aria-pressed="${custom}">${custom ? fmtDate(val) : 'Pick date'}</button>
+    </div>
+    <div data-dp-wrap ${custom ? '' : 'hidden'} style="margin-top:4px">${inp('date', `type="date" value="${val}" max="${td}" required`)}</div>
+  </div>`;
+}
+function bindDatePills(sh, f) {
+  const sync = mode => {
+    const td = today(), yd = yesterday();
+    if (mode === 'today') f.date.value = td;
+    else if (mode === 'yesterday') f.date.value = yd;
+    const v = f.date.value, isTd = v === td, isYd = v === yd, pickOpen = mode === 'pick' || (!isTd && !isYd);
+    $('[data-dp="today"]', sh)?.setAttribute('aria-pressed', String(isTd && mode !== 'pick'));
+    $('[data-dp="yesterday"]', sh)?.setAttribute('aria-pressed', String(isYd && mode !== 'pick'));
+    const pb = $('[data-dp="pick"]', sh);
+    if (pb) { pb.setAttribute('aria-pressed', String(pickOpen)); pb.textContent = !isTd && !isYd && v ? fmtDate(v) : 'Pick date'; }
+    const wrap = $('[data-dp-wrap]', sh);
+    if (wrap) wrap.hidden = !pickOpen;
+    if (mode === 'pick') setTimeout(() => f.date.focus(), 20);
+  };
+  sh.addEventListener('click', e => { const b = e.target.closest('[data-dp]'); if (b) sync(b.dataset.dp); });
+  f.date.addEventListener('change', () => sync());
+}
 
 function txForm(kind, existing, preset) {
   const isS = kind === 'stocks', c = isS ? 'USD' : 'PHP', cs = CUR[c];
   const t = existing || { type: preset?.type || 'buy', date: today(), qty: '', price: '', fee: '', notes: '' };
   let pick = existing ? { sym: t.sym, name: t.name, coin: t.coin, image: t.image } : preset?.pick || null;
+  const book = assetBook(kind);
+  const heldPicks = book.open.slice(0, 8).map(p => ({ sym: p.sym, name: p.name, coin: p.coin, image: p.image }));
+  const quickPicks = isS ? heldPicks : [...heldPicks, ...POPULAR_COINS.filter(x => !heldPicks.some(h => h.coin === x.coin)).slice(0, Math.max(0, 6 - heldPicks.length))];
+  const initAmt = existing ? trimDec(t.qty * t.price + (t.type === 'buy' ? (+t.fee || 0) : -(+t.fee || 0)), 2) : '';
+  const hasExtra = !!(existing && (+t.fee > 0 || t.notes));
+  const quickAmts = isS ? [25, 50, 100, 200] : [1000, 2500, 5000, 10000];
+  const availCash = ok(book.cash) && book.cash >= (isS ? 1 : 10) ? book.cash : null;
+
   const html = `<form class="form" novalidate>
+    <div class="seg" role="group" aria-label="Type" style="align-self:flex-start"><button type="button" data-t="buy" aria-pressed="${t.type === 'buy'}">Buy</button><button type="button" data-t="sell" aria-pressed="${t.type === 'sell'}">Sell</button></div>
     <div class="field"><span>${isS ? 'Stock' : 'Coin'}</span>
       <div id="pickBox"></div>
-      <div id="searchBox" hidden><input class="input" name="q" placeholder="${isS ? 'Search ticker or company (e.g. AAPL, Apple)' : 'Search coin (e.g. BTC, Solana)'}" autocomplete="off" autocapitalize="characters" spellcheck="false">
-      ${isS ? '' : `<div class="chips" style="margin-top:8px">${POPULAR_COINS.slice(0, 6).map(p => `<button type="button" data-coin="${p.coin}">${p.sym}</button>`).join('')}</div>`}
-      <div class="results" id="results" style="margin-top:8px"></div></div>
+      <div id="searchBox" hidden>
+        ${quickPicks.length ? `<div class="quick-pills" style="margin-bottom:6px">${quickPicks.map(p => `<button type="button" data-pick='${esc(JSON.stringify(p))}'>${esc(p.sym)}</button>`).join('')}</div>` : ''}
+        <input class="input" name="q" placeholder="${isS ? 'Search ticker or company (e.g. VOO, Apple)' : 'Search coin (e.g. BTC, Solana)'}" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <div class="results" id="results" style="margin-top:8px"></div>
+      </div>
     </div>
-    <div class="seg" role="group" aria-label="Type" style="align-self:flex-start"><button type="button" data-t="buy" aria-pressed="${t.type === 'buy'}">Buy</button><button type="button" data-t="sell" aria-pressed="${t.type === 'sell'}">Sell</button></div>
-    ${field('Date', inp('date', `type="date" value="${t.date}" max="${today()}" required`))}
-    <div class="frow">${field(isS ? 'Shares' : 'Quantity', inp('qty', `inputmode="decimal" placeholder="0.00" value="${t.qty}"`))}${field(`Price per ${isS ? 'share' : 'coin'}`, pre(cs, 'price', `inputmode="decimal" placeholder="0.00" value="${t.price}"`))}</div>
-    <div class="frow">${field(`Amount (${c})`, pre(cs, 'amount', `inputmode="decimal" placeholder="optional"`), 'Fill this instead of price if you know the total')}${field(`Fee (${c})`, pre(cs, 'fee', `inputmode="decimal" placeholder="0" value="${t.fee || ''}"`))}</div>
+    <div class="field amt-hero">
+      <div class="field-head"><span id="amtLbl">${t.type === 'buy' ? (isS ? 'Dollars spent (USD)' : 'Pesos spent (PHP)') : `Total received (${c})`}</span></div>
+      ${pre(cs, 'amount', `inputmode="decimal" placeholder="0.00" value="${initAmt}"`)}
+      <div class="quick-pills" id="amtPills">
+        ${quickAmts.map(v => `<button type="button" data-amt="${v}">${cs}${v.toLocaleString('en-US')}</button>`).join('')}
+        ${availCash ? `<button type="button" data-amt="${trimDec(availCash, 2)}" id="cashPill">Use cash (${moneyTxt(availCash, c, isS ? 2 : 0)})</button>` : ''}
+      </div>
+    </div>
+    <div class="frow">
+      <label class="field"><div class="field-head"><span>${isS ? 'Shares' : 'Quantity'}</span><span class="auto-tag" id="qtyTag" hidden>auto</span></div>${inp('qty', `inputmode="decimal" placeholder="0.00" value="${t.qty}"`)}</label>
+      <label class="field"><div class="field-head"><span>Price per ${isS ? 'share' : 'coin'}</span><span class="auto-tag" id="pxTag" hidden>auto</span></div>${pre(cs, 'price', `inputmode="decimal" placeholder="0.00" value="${t.price}"`)}</label>
+    </div>
     <div class="calc-box" id="calc"></div>
-    ${field('Notes', `<input class="input" name="notes" value="${esc(t.notes || '')}" placeholder="optional">`)}
+    ${dateFieldHTML(t.date)}
+    <button type="button" class="extra-toggle" id="extraToggle" aria-expanded="${hasExtra}">${hasExtra ? '− Hide fee & note' : '+ Add fee or note (optional)'}</button>
+    <div class="extra-box" id="extraBox" ${hasExtra ? '' : 'hidden'}>
+      <div class="frow">${field(`Fee (${c})`, pre(cs, 'fee', `inputmode="decimal" placeholder="0" value="${t.fee || ''}"`))}${field('Notes', `<input class="input" name="notes" value="${esc(t.notes || '')}" placeholder="optional">`)}</div>
+    </div>
     <div class="err" id="err"></div>
     <div class="form-actions">${existing ? `<button type="button" class="btn btn-danger left" data-del>Delete</button>` : ''}<button type="button" class="btn btn-ghost" data-action="close-sheet">Cancel</button><button class="btn btn-primary" type="submit">${existing ? 'Save changes' : 'Add trade'}</button></div>
   </form>`;
-  openSheet(existing ? 'Edit trade' : isS ? 'Add stock trade' : 'Add crypto trade', html, sh => {
-    const f = $('form', sh); let type = t.type;
-    const showPick = () => {
+
+  openSheet(existing ? 'Edit trade' : isS ? 'US stock trade' : 'Crypto trade', html, sh => {
+    const f = $('form', sh);
+    let type = t.type;
+    let qtyManual = !!existing, priceManual = !!existing;
+    let currentQ = null;
+
+    bindDatePills(sh, f);
+    const setTag = (id, text) => { const el = $(id, sh); if (!el) return; el.textContent = text || ''; el.hidden = !text; };
+
+    const updateSummary = () => {
+      const q = num(f.qty.value), p = num(f.price.value), fee = num(f.fee.value) || 0;
+      const tot = ok(q) && ok(p) ? q * p + (type === 'buy' ? fee : -fee) : num(f.amount.value);
+      const desc = isS ? `${qtyFmt(q)} sh${pick ? ' of ' + esc(pick.sym) : ''}` : `${qtyFmt(q)} ${esc(pick?.sym || 'units')}`;
+      $('#amtLbl', sh).textContent = type === 'buy' ? (isS ? 'Dollars spent (USD)' : 'Pesos spent (PHP)') : `Total received (${c})`;
+      const cp = $('#cashPill', sh); if (cp) cp.hidden = type !== 'buy';
+      if (ok(q) && q > 0 && ok(tot) && tot > 0) {
+        $('#calc', sh).innerHTML = `<span>${type === 'buy' ? 'Buying' : 'Selling'} <b class="num">${desc}</b></span><b class="num">${moneyTxt(tot, c)}</b>`;
+      } else {
+        $('#calc', sh).innerHTML = `<span>${type === 'buy' ? 'Total cost' : 'You receive'}</span><b class="num">${ok(tot) && tot > 0 ? moneyTxt(tot, c) : '—'}</b>`;
+      }
+    };
+
+    const recalcFromAmount = () => {
+      const a = num(f.amount.value), p = num(f.price.value), q = num(f.qty.value), fee = num(f.fee.value) || 0;
+      const net = ok(a) ? (type === 'buy' ? a - fee : a + fee) : NaN;
+      if (ok(net) && net > 0) {
+        if (qtyManual && ok(q) && q > 0) {
+          f.price.value = trimDec(net / q, decimalsFor(net / q) + 2);
+          priceManual = false;
+          setTag('#pxTag', 'auto'); setTag('#qtyTag', '');
+        } else if (ok(p) && p > 0) {
+          f.qty.value = trimDec(net / p, 8);
+          setTag('#qtyTag', 'auto');
+        }
+      } else if (!f.amount.value.trim() && !qtyManual) {
+        f.qty.value = ''; setTag('#qtyTag', '');
+      }
+      updateSummary();
+    };
+
+    const applyCurrentPrice = (qObj, { force = false } = {}) => {
+      currentQ = qObj || null;
+      if (!qObj || !ok(qObj.price) || !(qObj.price > 0)) return;
+      if (!force && (priceManual || existing)) return;
+      f.price.value = trimDec(qObj.price, decimalsFor(qObj.price));
+      priceManual = false;
+      setTag('#pxTag', quoteLabel(qObj).text.toLowerCase());
+      recalcFromAmount();
+    };
+
+    const renderPriceLine = qObj => {
+      const el = $('#pickPrice', sh); if (!el) return;
+      if (qObj && ok(qObj.price)) {
+        const l = quoteLabel(qObj);
+        el.innerHTML = `Current ${moneyTxt(qObj.price, c)} <span class="tag ${l.cls}">${l.text}</span> <a href="#" data-useprice="${qObj.price}" style="white-space:nowrap">use current</a>`;
+      } else {
+        el.textContent = 'No live price — enter shares or fill price';
+      }
+    };
+
+    const showPick = ({ focusAmt = false } = {}) => {
       $('#pickBox', sh).innerHTML = pick ? `<div class="picked">${avatar(pick, kind)}<div class="grow"><b>${esc(pick.sym)}</b> <span class="muted">${esc(pick.name || '')}</span><div class="faint" style="font-size:12px" id="pickPrice"></div></div>${existing ? '' : '<button type="button" class="btn btn-sm" data-change>Change</button>'}</div>` : '';
       $('#searchBox', sh).hidden = !!pick;
       if (pick) {
         if (isS) openSheetSym = pick.sym; else openSheetCoin = pick.coin;
         const q = isS ? C.stockQ[pick.sym] || (C.snap?.quotes?.[pick.sym] && { price: C.snap.quotes[pick.sym].price, kind: 'delayed', source: 'Delayed snapshot', fetchedAt: C.snap.generatedAt }) : C.cryptoQ[pick.coin];
         const el = $('#pickPrice', sh);
-        if (q) { const l = quoteLabel(q); el.innerHTML = `Current ${moneyTxt(q.price, c)} <span class="tag ${l.cls}">${l.text}</span> <a href="#" data-useprice="${q.price}">use this price</a>`; }
-        else { el.textContent = navigator.onLine ? 'Fetching price…' : 'No price (offline)'; fetchOnePrice(kind, pick).then(q2 => { if (q2 && el.isConnected) { const l = quoteLabel(q2); el.innerHTML = `Current ${moneyTxt(q2.price, c)} <span class="tag ${l.cls}">${l.text}</span> <a href="#" data-useprice="${q2.price}">use this price</a>`; } else if (el.isConnected) el.textContent = 'No current price available'; }); }
-      } else setTimeout(() => f.q.focus(), 30);
+        if (q) { renderPriceLine(q); applyCurrentPrice(q); }
+        else {
+          el.textContent = navigator.onLine ? 'Fetching price…' : 'No price (offline)';
+          fetchOnePrice(kind, pick).then(q2 => { if (el.isConnected) { renderPriceLine(q2); if (q2) applyCurrentPrice(q2); } });
+        }
+        if (focusAmt) setTimeout(() => f.amount.focus(), 30);
+      } else {
+        currentQ = null;
+        if (!existing && !priceManual) { f.price.value = ''; setTag('#pxTag', ''); }
+        if (!existing && !qtyManual) { f.qty.value = ''; setTag('#qtyTag', ''); }
+        updateSummary();
+        setTimeout(() => f.q.focus(), 30);
+      }
     };
-    showPick();
-    const calc = () => {
-      const q = num(f.qty.value), p = num(f.price.value), fee = num(f.fee.value) || 0;
-      const tot = ok(q) && ok(p) ? q * p + (type === 'buy' ? fee : -fee) : NaN;
-      $('#calc', sh).innerHTML = `<span>${type === 'buy' ? 'Total cost' : 'You receive'}</span><b class="num">${ok(tot) ? moneyTxt(tot, c) : '—'}</b>`;
-    };
-    f.amount.addEventListener('input', () => { const q = num(f.qty.value), a = num(f.amount.value), fee = num(f.fee.value) || 0; if (ok(q) && q > 0 && ok(a)) f.price.value = +((type === 'buy' ? a - fee : a + fee) / q).toPrecision(10); calc(); });
-    for (const n of ['qty', 'price', 'fee']) f[n].addEventListener('input', () => { if (n !== 'fee' || !f.amount.value) {} calc(); });
-    calc();
+    showPick({ focusAmt: !!pick && !existing });
+    updateSummary();
+
+    f.amount.addEventListener('input', recalcFromAmount);
+    f.qty.addEventListener('input', () => {
+      qtyManual = !!f.qty.value.trim();
+      setTag('#qtyTag', '');
+      const q = num(f.qty.value), a = num(f.amount.value), p = num(f.price.value), fee = num(f.fee.value) || 0;
+      if (ok(q) && q > 0) {
+        if (ok(a) && a > 0) {
+          const net = type === 'buy' ? a - fee : a + fee;
+          if (net > 0) { f.price.value = trimDec(net / q, decimalsFor(net / q) + 2); priceManual = false; setTag('#pxTag', 'auto'); }
+        } else if (ok(p) && p > 0) {
+          f.amount.value = trimDec(q * p + (type === 'buy' ? fee : -fee), 2);
+        }
+      }
+      updateSummary();
+    });
+    f.price.addEventListener('input', () => {
+      priceManual = !!f.price.value.trim();
+      setTag('#pxTag', '');
+      const p = num(f.price.value), a = num(f.amount.value), q = num(f.qty.value), fee = num(f.fee.value) || 0;
+      if (ok(p) && p > 0) {
+        if (ok(a) && a > 0 && !qtyManual) {
+          const net = type === 'buy' ? a - fee : a + fee;
+          if (net > 0) { f.qty.value = trimDec(net / p, 8); setTag('#qtyTag', 'auto'); }
+        } else if (ok(q) && q > 0) {
+          f.amount.value = trimDec(q * p + (type === 'buy' ? fee : -fee), 2);
+        }
+      }
+      updateSummary();
+    });
+    f.fee.addEventListener('input', recalcFromAmount);
+
     sh.addEventListener('click', e => {
-      const tb = e.target.closest('[data-t]'); if (tb) { type = tb.dataset.t; $$('[data-t]', sh).forEach(b => b.setAttribute('aria-pressed', b === tb)); calc(); }
-      if (e.target.closest('[data-change]')) { pick = null; showPick(); }
-      const up = e.target.closest('[data-useprice]'); if (up) { e.preventDefault(); f.price.value = up.dataset.useprice; f.amount.value = ''; calc(); }
-      const cb = e.target.closest('[data-coin]'); if (cb) { const p = POPULAR_COINS.find(x => x.coin === cb.dataset.coin); pick = { ...p, image: S.coins[p.coin]?.image }; showPick(); }
-      const rb = e.target.closest('[data-pick]'); if (rb) { pick = JSON.parse(rb.dataset.pick); showPick(); }
+      const tb = e.target.closest('[data-t]'); if (tb) { type = tb.dataset.t; $$('[data-t]', sh).forEach(b => b.setAttribute('aria-pressed', b === tb)); recalcFromAmount(); }
+      const ab = e.target.closest('[data-amt]'); if (ab) { f.amount.value = ab.dataset.amt; recalcFromAmount(); f.amount.focus(); }
+      if (e.target.closest('#extraToggle')) {
+        const box = $('#extraBox', sh), btn = $('#extraToggle', sh);
+        const open = box.hidden; box.hidden = !open;
+        btn.setAttribute('aria-expanded', String(open));
+        btn.textContent = open ? '− Hide fee & note' : '+ Add fee or note (optional)';
+      }
+      if (e.target.closest('[data-change]')) { pick = null; qtyManual = false; priceManual = false; showPick(); }
+      const up = e.target.closest('[data-useprice]'); if (up) { e.preventDefault(); qtyManual = false; applyCurrentPrice(currentQ || { price: +up.dataset.useprice, kind: 'live', source: '', fetchedAt: Date.now() }, { force: true }); }
+      const rb = e.target.closest('[data-pick]'); if (rb) { pick = JSON.parse(rb.dataset.pick); qtyManual = false; priceManual = false; showPick({ focusAmt: true }); }
       if (e.target.closest('[data-del]')) armDelete(e.target.closest('[data-del]'), () => { const list = isS ? S.stocks : S.crypto; const i = list.findIndex(x => x.id === existing.id); const backup = list[i]; list.splice(i, 1); const err = positions(list, isS ? stockKey : coinKey).error; if (err) { list.splice(i, 0, backup); showErr(`Can't delete: a later sell of ${err.tx.sym} on ${fmtDate(err.tx.date)} would exceed what you hold.`); return; } save(); closeSheet(); render(false); toast('Trade deleted'); });
     });
+
     const showErr = m => { $('#err', sh).textContent = m; };
     let timer;
     f.q?.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => search(kind, f.q.value.trim(), $('#results', sh)), 250); });
@@ -1080,7 +1234,7 @@ function txForm(kind, existing, preset) {
       const q = num(f.qty.value), p = num(f.price.value), fee = f.fee.value ? num(f.fee.value) : 0, date = f.date.value;
       if (!date) return showErr('Pick a date.');
       if (date > today()) return showErr('The date can\'t be in the future.');
-      if (!(q > 0)) return showErr('Enter a quantity above zero.');
+      if (!(q > 0)) return showErr(ok(num(f.amount.value)) ? `Enter the ${isS ? 'shares or fill price' : 'quantity or fill price'} (no live price was available).` : 'Enter the amount spent or quantity above zero.');
       if (!(p > 0)) return showErr('Enter the price per ' + (isS ? 'share' : 'coin') + ' (or the total amount).');
       if (!(fee >= 0)) return showErr('Fee must be zero or more.');
       const rec = { id: existing?.id || uid(), ts: existing?.ts || Date.now(), date, type, sym: pick.sym.toUpperCase(), name: pick.name || '', qty: q, price: p, fee: fee || 0, notes: f.notes.value.trim(), src: existing?.src };
@@ -1137,18 +1291,27 @@ async function search(kind, q, box) {
 function fundForm(kind, existing) {
   const isS = kind === 'stocks', f0 = existing || { date: today(), php: '', usd: '', notes: '' };
   const html = `<form class="form" novalidate>
-    ${field('Date', inp('date', `type="date" value="${f0.date}" max="${today()}"`))}
-    ${field('Pesos you sent', pre('₱', 'php', `inputmode="decimal" placeholder="0.00" value="${f0.php}" autofocus`), isS ? 'The PHP amount you funded' : 'Your crypto broker works in pesos, so this is all you need')}
-    ${isS ? field('Dollars received in GoTrade', pre('$', 'usd', `inputmode="decimal" placeholder="0.00" value="${f0.usd ?? ''}"`), 'Enter the exact USD that arrived — not an estimate. Leave it blank if you don\'t know it yet.') + '<div class="calc-box" id="rate"></div>' : ''}
+    <div class="field amt-hero">
+      <div class="field-head"><span>Pesos you sent (PHP)</span></div>
+      ${pre('₱', 'php', `inputmode="decimal" placeholder="0.00" value="${f0.php}" autofocus`)}
+      <div class="quick-pills">${[5000, 10000, 15000, 20000].map(v => `<button type="button" data-php="${v}">₱${v.toLocaleString('en-US')}</button>`).join('')}</div>
+      <small>${isS ? 'Log the pesos first — never auto-converted since GoTrade uses its own rate.' : 'Your crypto broker works in pesos, so this is all you need.'}</small>
+    </div>
+    ${isS ? field('Dollars received in GoTrade (optional)', pre('$', 'usd', `inputmode="decimal" placeholder="Add once GoTrade confirms" value="${f0.usd ?? ''}"`), 'Leave blank for now if not settled yet — you can tap this entry later to add the exact USD GoTrade credited.') + '<div class="calc-box" id="rate"></div>' : ''}
+    ${dateFieldHTML(f0.date)}
     ${field('Notes', `<input class="input" name="notes" value="${esc(f0.notes || '')}" placeholder="optional — e.g. via GCash">`)}
     <div class="err" id="err"></div>
     <div class="form-actions">${existing ? '<button type="button" class="btn btn-danger left" data-del>Delete</button>' : ''}<button type="button" class="btn btn-ghost" data-action="close-sheet">Cancel</button><button class="btn btn-primary" type="submit">${existing ? 'Save changes' : 'Add funding'}</button></div>
   </form>`;
   openSheet(existing ? 'Edit funding' : isS ? 'Fund GoTrade' : 'Fund crypto', html, sh => {
     const f = $('form', sh);
-    const rate = () => { if (!isS) return; const p = num(f.php.value), u = num(f.usd.value); $('#rate', sh).innerHTML = `<span>Your actual rate</span><b class="num">${p > 0 && u > 0 ? `₱${(p / u).toFixed(4)} per $1` : '—'}</b>${C.fx && p > 0 && u > 0 ? `<span class="faint" style="width:100%;font-size:12px">Market rate now ₱${C.fx.rate.toFixed(2)} — you paid ${((p / u / C.fx.rate - 1) * 100).toFixed(2)}% ${p / u >= C.fx.rate ? 'above' : 'below'} it (fees + spread)</span>` : ''}`; };
+    bindDatePills(sh, f);
+    const rate = () => { if (!isS) return; const p = num(f.php.value), u = num(f.usd.value); $('#rate', sh).innerHTML = `<span>Your GoTrade rate</span><b class="num">${p > 0 && u > 0 ? `₱${(p / u).toFixed(4)} per $1` : 'Enter USD when settled'}</b>${C.fx && p > 0 && u > 0 ? `<span class="faint" style="width:100%;font-size:12px">Market rate now ₱${C.fx.rate.toFixed(2)} — you paid ${((p / u / C.fx.rate - 1) * 100).toFixed(2)}% ${p / u >= C.fx.rate ? 'above' : 'below'} it (fees + spread)</span>` : ''}`; };
     f.php.addEventListener('input', rate); f.usd?.addEventListener('input', rate); rate();
-    sh.addEventListener('click', e => { if (e.target.closest('[data-del]')) armDelete(e.target.closest('[data-del]'), () => { const L = isS ? S.fundStocks : S.fundCrypto; L.splice(L.findIndex(x => x.id === existing.id), 1); save(); closeSheet(); render(false); toast('Funding deleted'); }); });
+    sh.addEventListener('click', e => {
+      const pb = e.target.closest('[data-php]'); if (pb) { f.php.value = pb.dataset.php; rate(); f.php.focus(); }
+      if (e.target.closest('[data-del]')) armDelete(e.target.closest('[data-del]'), () => { const L = isS ? S.fundStocks : S.fundCrypto; L.splice(L.findIndex(x => x.id === existing.id), 1); save(); closeSheet(); render(false); toast('Funding deleted'); });
+    });
     f.addEventListener('submit', e => {
       e.preventDefault(); const err = m => $('#err', sh).textContent = m;
       const php = num(f.php.value), usd = isS ? num(f.usd.value) : null, date = f.date.value;
@@ -1418,12 +1581,28 @@ function toggleTheme(open = !themeOpen) { themeOpen = open; renderTheme(); }
   darkMQ.addEventListener?.('change', () => { if (normLook(S.settings.look).mode === 'auto') applyLook(S.settings.look); });
 })();
 
+/* ================= quick-add popover ================= */
+let addPopOpen = false;
+function toggleAddPop(open = !addPopOpen) {
+  addPopOpen = open;
+  const pop = $('#addPop'), btn = $('#dockAdd');
+  if (!pop || !btn) return;
+  pop.classList.toggle('open', open);
+  pop.setAttribute('aria-hidden', String(!open));
+  if (open) pop.removeAttribute('inert'); else pop.setAttribute('inert', '');
+  btn.setAttribute('aria-expanded', String(open));
+  if (open) toggleTheme(false);
+}
+document.addEventListener('pointerdown', e => { if (addPopOpen && !e.target.closest('#addPop,#dockAdd')) toggleAddPop(false); });
+
 /* ================= events ================= */
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-action]'); if (!a) return;
   const act = a.dataset.action;
   if (a.tagName === 'A' && a.getAttribute('href') === '#') e.preventDefault();
+  if (act !== 'add-pop-toggle') toggleAddPop(false);
   switch (act) {
+    case 'add-pop-toggle': toggleAddPop(); break;
     case 'refresh': refreshAll({ manual: true }); break;
     case 'toggle-hide': S.settings.hide = !S.settings.hide; save(); render(false); toast(S.settings.hide ? 'Amounts hidden' : 'Amounts shown'); break;
     case 'settings': toggleTheme(false); settingsSheet(); break;
@@ -1450,11 +1629,12 @@ document.addEventListener('click', e => {
   }
 });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && themeOpen) { toggleTheme(false); $('#themeBtn').focus(); }
+  if (e.key === 'Escape' && addPopOpen) { toggleAddPop(false); $('#dockAdd')?.focus(); }
+  else if (e.key === 'Escape' && themeOpen) { toggleTheme(false); $('#themeBtn').focus(); }
   else if (e.key === 'Escape' && $('#sheet-root').innerHTML) closeSheet();
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('g[role="button"]')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
 });
-window.addEventListener('hashchange', () => { const t = location.hash.slice(1); if (TITLES[t] && t !== tab) { tab = t; closeSheet(); render(); window.scrollTo(0, 0); if (t === 'news' && (!C.news || Date.now() - C.news.fetchedAt > 10 * 60e3)) refreshAll({ news: true }); } });
+window.addEventListener('hashchange', () => { toggleAddPop(false); const t = location.hash.slice(1); if (TITLES[t] && t !== tab) { tab = t; closeSheet(); render(); window.scrollTo(0, 0); if (t === 'news' && (!C.news || Date.now() - C.news.fetchedAt > 10 * 60e3)) refreshAll({ news: true }); } });
 let rz, wasNarrow = innerWidth < 640; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { const nw = innerWidth < 640; if (nw !== wasNarrow && tab === 'dashboard') { wasNarrow = nw; render(false); } else mountCharts(); }, 150); });
 window.addEventListener('online', () => { updateStatus(); refreshAll(); });
 window.addEventListener('offline', updateStatus);

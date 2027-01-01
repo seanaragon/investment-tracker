@@ -71,11 +71,38 @@ add("color-scheme",dark?"dark":"light");add("theme-color",bg);}catch(e){}})();
   <nav class="dock-pill" id="tabs" aria-label="Sections">
     <span class="dock-ind" id="dockInd" aria-hidden="true"></span>
     <a class="dock-btn" href="#dashboard" data-tab="dashboard"><svg viewBox="0 0 24 24"><path d="M12 21v-8M12 14c0-4-3-6.5-7-6.5 0 4 3 6.5 7 6.5zM12 12c0-3.5 2.5-6 6.5-6 0 3.8-2.6 6-6.5 6zM5 21h14"/></svg><span>Home</span></a>
-    <a class="dock-btn" href="#stocks" data-tab="stocks"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>US Stocks</span></a>
+    <a class="dock-btn" href="#stocks" data-tab="stocks"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>Stocks</span></a>
     <a class="dock-btn" href="#crypto" data-tab="crypto"><svg viewBox="0 0 24 24"><path d="M9 6h5.5a3 3 0 010 6H9zm0 6h6.5a3 3 0 010 6H9zM9 4v16M7 6h2M7 18h2M11 3v3M11 18v3M14 3v3M14 18v3"/></svg><span>Crypto</span></a>
     <a class="dock-btn" href="#funding" data-tab="funding"><svg viewBox="0 0 24 24"><path d="M12 3v18M17 7.5C17 5.6 14.8 4.5 12 4.5S7 5.6 7 7.5s2 2.7 5 3.4 5 1.7 5 3.6-2.2 3-5 3-5-1.1-5-3"/></svg><span>Funding</span></a>
     <a class="dock-btn" href="#news" data-tab="news"><svg viewBox="0 0 24 24"><path d="M4 5h13v14H6a2 2 0 01-2-2zM17 9h3v8a2 2 0 01-2 2M8 9h5M8 13h5M8 16h3"/></svg><span>News</span></a>
   </nav>
+  <div class="dock-add-wrap">
+    <div class="add-pop" id="addPop" role="menu" aria-label="Quick add" aria-hidden="true" inert>
+      <button type="button" class="add-pop-btn" data-action="add-tx" data-kind="stocks" role="menuitem">
+        <span class="pop-ic stock"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg></span>
+        <span class="pop-tx"><b>US stock</b><small>Buy or sell in $</small></span>
+      </button>
+      <button type="button" class="add-pop-btn" data-action="add-tx" data-kind="crypto" role="menuitem">
+        <span class="pop-ic crypto"><svg viewBox="0 0 24 24"><path d="M9 6h5.5a3 3 0 010 6H9zm0 6h6.5a3 3 0 010 6H9zM9 4v16M7 6h2M7 18h2M11 3v3M11 18v3M14 3v3M14 18v3"/></svg></span>
+        <span class="pop-tx"><b>Crypto</b><small>Buy or sell in ₱</small></span>
+      </button>
+      <button type="button" class="add-pop-btn" data-action="add-fund" data-kind="stocks" role="menuitem">
+        <span class="pop-ic fund"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span>
+        <span class="pop-tx"><b>Fund GoTrade</b><small>Pesos sent (add $ later)</small></span>
+      </button>
+      <button type="button" class="add-pop-btn" data-action="add-fund" data-kind="crypto" role="menuitem">
+        <span class="pop-ic cfund"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span>
+        <span class="pop-tx"><b>Fund crypto</b><small>Pesos sent</small></span>
+      </button>
+      <button type="button" class="add-pop-btn" data-action="add-div" role="menuitem">
+        <span class="pop-ic div"><svg viewBox="0 0 24 24"><path d="M12 3v18M17 7.5C17 5.6 14.8 4.5 12 4.5S7 5.6 7 7.5s2 2.7 5 3.4 5 1.7 5 3.6-2.2 3-5 3-5-1.1-5-3"/></svg></span>
+        <span class="pop-tx"><b>Dividend</b><small>USD payout</small></span>
+      </button>
+    </div>
+    <button type="button" class="dock-fab" id="dockAdd" data-action="add-pop-toggle" aria-label="Quick add" aria-expanded="false" aria-controls="addPop">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 4.5v11M4.5 10h11"/></svg>
+    </button>
+  </div>
 </div>
 <div id="sheet-root"></div>
 <div id="toast" role="status" aria-live="polite"></div>
